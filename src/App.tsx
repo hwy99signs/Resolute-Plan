@@ -1,198 +1,57 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { AuthProvider, useAuth } from './contexts/AuthContext';
-import AuthScreen from './components/paktiq/AuthScreen';
-import WelcomeScreen from './components/paktiq/WelcomeScreen';
-import OnboardingFlow from './components/paktiq/OnboardingFlow';
-import CategorySelection from './components/paktiq/CategorySelection';
-import PaktNaming from './components/paktiq/PaktNaming';
-import MilestoneBuilder from './components/paktiq/MilestoneBuilder';
-import ReminderSetup from './components/paktiq/ReminderSetup';
-import ReminderSetupLive from './components/paktiq/ReminderSetupLive';
-import PaktDashboard from './components/paktiq/PaktDashboard';
-import PaktDashboardLive from './components/paktiq/PaktDashboardLive';
-import AchievementBoard from './components/paktiq/AchievementBoard';
-import AchievementBoardLive from './components/paktiq/AchievementBoardLive';
-import InsightsOverview from './components/paktiq/InsightsOverview';
-import InsightsOverviewLive from './components/paktiq/InsightsOverviewLive';
-import TemplateLibrary from './components/paktiq/TemplateLibrary';
-import PremiumFeatures from './components/paktiq/PremiumFeatures';
-import SettingsScreen from './components/paktiq/SettingsScreen';
-import SettingsScreenLive from './components/paktiq/SettingsScreenLive';
-import { useResolves } from './hooks';
-import { ResolveService, MilestoneService, ReminderService } from './services';
-import type { Screen, PaktData } from './types';
+import React, { useMemo, useState } from 'react';
+import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Award, Bell, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Flame, Goal, Home, Lightbulb, Menu, MessageCircle, Plus, Search, Send, Settings, ShieldCheck, Sparkles, Target, Trophy, UserRound, Wallet, HeartPulse, BriefcaseBusiness, BookOpen, Dumbbell, Users, X, Zap, BarChart3, Clock3, MoreHorizontal } from 'lucide-react';
 
-// Loading component
-function LoadingScreen() {
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-[#3C2B63] via-[#9163F2] to-[#3C2B63] flex items-center justify-center">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.8 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="text-white text-2xl"
-      >
-        <div className="flex flex-col items-center gap-4">
-          <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-            className="w-12 h-12 border-4 border-white border-t-transparent rounded-full"
-          />
-          <p>Loading resolviq...</p>
-        </div>
-      </motion.div>
-    </div>
-  );
+type Screen = 'Home'|'Goals'|'Today'|'Habits'|'Insights'|'Coach'|'Achievements';
+type GoalItem = { id:number; title:string; category:string; due:string; progress:number; icon:string; detail:string };
+const seedGoals:GoalItem[]=[
+{id:1,title:'Build My Business',category:'Career',due:'Dec 31, 2026',progress:60,icon:'business',detail:'Grow a profitable and scalable business.'},
+{id:2,title:'Get Fit & Healthy',category:'Health',due:'Mar 31, 2027',progress:80,icon:'health',detail:'Build consistent exercise and nutrition habits.'},
+{id:3,title:'Plan a Dream Vacation',category:'Personal',due:'Jun 30, 2027',progress:75,icon:'travel',detail:'Save and plan a memorable family vacation.'},
+{id:4,title:'More Quality Time with Family',category:'Family',due:'Ongoing',progress:90,icon:'family',detail:'Protect time for the people who matter most.'}
+];
+const nav: {name:Screen;icon:any}[]=[{name:'Home',icon:Home},{name:'Goals',icon:Target},{name:'Today',icon:CalendarDays},{name:'Habits',icon:Activity},{name:'Insights',icon:BarChart3},{name:'Coach',icon:Sparkles},{name:'Achievements',icon:Trophy}];
+const categories=['All','Personal','Financial','Health','Career','Family'];
+const initialTasks=[{id:1,text:'Complete business plan',done:true},{id:2,text:'Exercise for 30 minutes',done:true},{id:3,text:'Review insurance updates',done:false},{id:4,text:'Read 20 pages',done:false}];
+const initialHabits=[{id:1,name:'Drink Water',sub:'8 glasses daily',count:'8 of 8',done:true,emoji:'💧'},{id:2,name:'Exercise',sub:'30 minutes',count:'1 of 1',done:true,emoji:'🏋️'},{id:3,name:'Read',sub:'20 pages',count:'0 of 1',done:false,emoji:'📖'},{id:4,name:'Meditate',sub:'10 minutes',count:'0 of 1',done:false,emoji:'🧘'}];
+const money=(n:number)=>'$'+n.toLocaleString();
+function App(){
+ const [screen,setScreen]=useState<Screen>('Home'); const [goals,setGoals]=useState(seedGoals); const [tasks,setTasks]=useState(initialTasks); const [habits,setHabits]=useState(initialHabits); const [filter,setFilter]=useState('All'); const [period,setPeriod]=useState('1W'); const [modal,setModal]=useState(false); const [newTitle,setNewTitle]=useState(''); const [newCategory,setNewCategory]=useState('Personal'); const [toast,setToast]=useState(''); const [chat,setChat]=useState(''); const [messages,setMessages]=useState<string[]>(['You’re doing great! Your consistency is up 12% this week. Let’s keep your next milestone in reach.']); const [menu,setMenu]=useState(false);
+ const completed=tasks.filter(t=>t.done).length; const overall=Math.round(goals.reduce((a,g)=>a+g.progress,0)/goals.length);
+ const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),2300)};
+ const addGoal=()=>{if(!newTitle.trim())return;setGoals([{id:Date.now(),title:newTitle.trim(),category:newCategory,due:'Dec 31, 2027',progress:0,icon:'goal',detail:'A new goal added to your plan.'},...goals]);setNewTitle('');setModal(false);setScreen('Goals');notify('Your new goal has been added.')};
+ const toggleTask=(id:number)=>setTasks(tasks.map(t=>t.id===id?{...t,done:!t.done}:t));
+ const toggleHabit=(id:number)=>setHabits(habits.map(h=>h.id===id?{...h,done:!h.done,count:!h.done?'1 of 1':'0 of 1'}:h));
+ const askCoach=()=>{if(!chat.trim())return;setMessages([...messages,chat,'Here is a practical next step: choose one small action you can complete today, schedule it, and check it off when finished.']);setChat('')};
+ const filtered=goals.filter(g=>filter==='All'||g.category===filter);
+ const title=screen==='Home'?'Your command center':screen==='Today'?"Today's priorities":screen==='Insights'?'Performance analytics':screen==='Coach'?'Your personal coach':screen==='Achievements'?'Your achievements':screen==='Habits'?'Build your consistency':'Your goals';
+ return <div className="rp-root"><style>{css}</style>
+ <aside className="sidebar"><div className="brand"><div className="brand-mark"><Target size={25}/></div><div><b>RESOLUTE <span>PLAN</span></b><small>ELITE PERFORMANCE</small></div></div><div className="side-label">WORKSPACE</div>{nav.map(n=><button key={n.name} onClick={()=>setScreen(n.name)} className={'nav-item '+(screen===n.name?'active':'')}><n.icon size={19}/><span>{n.name}</span>{n.name==='Today'&&<i>{completed}</i>}</button>)}<div className="side-bottom"><div className="upgrade"><div className="upgrade-icon"><Zap size={18}/></div><b>Unlock your potential</b><p>Turn your ambition into measurable progress.</p><button onClick={()=>notify('Premium options coming soon.')}>Explore Premium <ArrowRight size={14}/></button></div><button className="profile" onClick={()=>setMenu(!menu)}><div className="avatar">JD</div><div><b>Jordan Davis</b><small>Personal account</small></div><MoreHorizontal size={19}/></button>{menu&&<div className="profile-menu"><button onClick={()=>notify('Profile settings are a preview feature.')}>Profile settings</button><button onClick={()=>notify('Preferences saved locally.')}>Preferences</button></div>}</div></aside>
+ <main className="main"><header className="topbar"><button className="mobile-brand" onClick={()=>setScreen('Home')}><Target/> RESOLUTE PLAN</button><div className="crumb">Workspace <ChevronRight size={14}/> <b>{screen}</b></div><div className="top-actions"><span className="today-date"><CalendarDays size={15}/> Friday, December 26</span><button className="icon-btn" onClick={()=>notify('You are all caught up.')}><Bell size={18}/><em/></button><div className="avatar small">JD</div></div></header>
+ <div className="content"><div className="page-heading"><div><div className="eyebrow">YOUR PERSONAL PERFORMANCE SYSTEM</div><h1>{title}<span>.</span></h1><p>Set your direction. Master your discipline. Achieve your goals.</p></div><button className="primary-btn" onClick={()=>setModal(true)}><Plus size={17}/> New Goal</button></div>
+ {screen==='Home'&&<><section className="hero-grid"><div className="card score-card"><div className="card-top"><div><div className="eyebrow light">YOUR ACHIEVEMENT SCORE</div><h2>You're building momentum.</h2><p>Small consistent actions create extraordinary results.</p></div><div className="score-ring" style={{'--score':overall+'%'} as React.CSSProperties}><div><b>{overall}%</b><small>ACHIEVEMENT</small></div></div></div><div className="score-foot"><span><span className="green-dot"/> +12% from last week</span><span>Annual target: 100%</span></div></div><div className="card week-card"><div className="eyebrow">THIS WEEK</div><div className="week-number">{completed}<span> / {tasks.length}</span></div><b>Daily priorities completed</b><div className="progress-track"><i style={{width:(completed/tasks.length*100)+'%'}}/></div><div className="week-bottom"><span>You're on your way</span><button onClick={()=>setScreen('Today')}>View priorities <ArrowRight size={14}/></button></div></div></section>
+ <section className="stats-grid"><Stat icon={Target} label="Active goals" value={String(goals.length)} foot="Across your life categories"/><Stat icon={CheckCircle2} label="Completed this week" value={String(completed+9)} foot="You're building consistency"/><Stat icon={Flame} label="Current best streak" value="12 days" foot="Keep the momentum going"/><Stat icon={Trophy} label="Achievements earned" value="08" foot="Two new this month"/></section>
+ <section className="two-col"><div className="card"><SectionTitle title="Priority goals" action="View all goals" onClick={()=>setScreen('Goals')}/><div className="goal-list">{goals.slice(0,3).map(g=><GoalRow key={g.id} goal={g} onClick={()=>notify(g.title+' · '+g.progress+'% complete')}/>)}</div></div><div className="card"><SectionTitle title="Today's priorities" action="See all" onClick={()=>setScreen('Today')}/><div className="task-list">{tasks.slice(0,4).map(t=><Task key={t.id} task={t} toggle={toggleTask}/>)}</div><button className="text-action" onClick={()=>setScreen('Today')}>Open daily planner <ArrowRight size={14}/></button></div></section>
+ <section className="card quote-card"><div className="quote-icon"><Lightbulb size={22}/></div><div><div className="eyebrow">A REMINDER FOR TODAY</div><h3>Discipline is choosing what you want most over what you want now.</h3><p>Your future is shaped by the actions you repeat today.</p></div><div className="quote-stars">✦ ✦ ✦</div></section></>}
+ {screen==='Goals'&&<><div className="filter-row">{categories.map(c=><button className={filter===c?'filter active-filter':'filter'} onClick={()=>setFilter(c)} key={c}>{c}</button>)}<div className="spacer"/><span className="muted">{filtered.length} goals</span></div><div className="goal-grid">{filtered.map(g=><div className="card goal-card" key={g.id}><div className="goal-card-head"><div className="goal-icon">{g.category==='Health'?<HeartPulse/>:g.category==='Career'?<BriefcaseBusiness/>:g.category==='Financial'?<Wallet/>:g.category==='Family'?<Users/>:<Target/>}</div><button className="dots" onClick={()=>notify('Goal options opened.')}>···</button></div><span className="tag">{g.category}</span><h3>{g.title}</h3><p>{g.detail}</p><div className="goal-progress-label"><span>Progress</span><b>{g.progress}%</b></div><div className="progress-track"><i style={{width:g.progress+'%'}}/></div><div className="goal-card-foot"><span><CalendarDays size={14}/> Due {g.due}</span><button onClick={()=>notify('Goal detail view selected.')}>Details <ArrowRight size={14}/></button></div></div>)}</div></>}
+ {screen==='Today'&&<div className="two-col"><div className="card"><SectionTitle title="Daily priorities" action="Add task" onClick={()=>notify('Task editor is ready for the next UI iteration.')}/><div className="date-strip"><button onClick={()=>notify('Previous day selected.')}><ChevronLeft/></button><div><b>Friday, December 26</b><small>Make today count.</small></div><button onClick={()=>notify('Next day selected.')}><ChevronRight/></button></div><div className="daily-banner"><Trophy size={22}/><div><b>{completed===4?'All priorities completed!':"You're making progress!"}</b><small>{completed} of {tasks.length} priorities completed</small></div><strong>{Math.round(completed/tasks.length*100)}%</strong></div><div className="task-list roomy">{tasks.map(t=><Task key={t.id} task={t} toggle={toggleTask}/>)}</div><button className="outline-btn full" onClick={()=>{setTasks([...tasks,{id:Date.now(),text:'New daily priority',done:false}]);notify('A new priority was added.')}}><Plus size={16}/> Add a priority</button></div><div className="card"><SectionTitle title="Daily focus" /><div className="focus-number">01 <span>/ 03</span></div><h3>Focus on what moves you forward.</h3><p className="muted">Choose the most important action and give it your best attention.</p><div className="focus-tip"><Clock3/><div><b>Time blocking tip</b><p>Reserve 30–60 minutes for your highest-impact task before checking messages.</p></div></div><button className="primary-btn full" onClick={()=>notify('Focus session started · 25 minutes')}>Start focus session <ArrowRight size={16}/></button></div></div>}
+ {screen==='Habits'&&<><div className="stats-grid compact"><Stat icon={Flame} label="Current streak" value="12 days" foot="Personal best: 18 days"/><Stat icon={CheckCircle2} label="Today's habits" value={habits.filter(h=>h.done).length+'/'+habits.length} foot="One step at a time"/><Stat icon={Activity} label="Weekly consistency" value="86%" foot="+8% this week"/></div><div className="card"><SectionTitle title="Your daily habits" action="Add habit" onClick={()=>notify('Habit creation panel coming next.')}/><div className="habit-list">{habits.map(h=><div className="habit-row" key={h.id}><div className="habit-emoji">{h.emoji}</div><div className="habit-info"><b>{h.name}</b><small>{h.sub}</small></div><span className="habit-count">{h.count}</span><button className={'check-button '+(h.done?'checked':'')} onClick={()=>toggleHabit(h.id)}>{h.done?<Check size={17}/>:<Circle size={18}/>}</button></div>)}</div></div><div className="card streak-card"><Flame size={28}/><div><b>12-day consistency streak</b><p>You've shown up for yourself 12 days in a row. Keep going!</p></div><div className="streak-days">{['S','M','T','W','T','F','S'].map((d,i)=><span className={i<5?'done-day':''} key={i}>{d}</span>)}</div></div></>}
+ {screen==='Insights'&&<><div className="filter-row"><div className="eyebrow">YOUR PERFORMANCE OVER TIME</div><div className="spacer"/>{['1W','1M','3M','1Y'].map(p=><button key={p} className={'filter '+(period===p?'active-filter':'')} onClick={()=>setPeriod(p)}>{p}</button>)}</div><div className="stats-grid compact"><Stat icon={Target} label="Overall progress" value={overall+'%'} foot="↑ 12% from previous period"/><Stat icon={CheckCircle2} label="Goals completed" value="08" foot="Of 12 total goals"/><Stat icon={Activity} label="Consistency score" value="92%" foot="Above your monthly average"/></div><div className="two-col"><div className="card"><SectionTitle title="Progress activity" action="Export report" onClick={()=>notify('Report export is a visual prototype action.')}/><div className="chart-legend"><span><i/> Goals completed</span><b>{period==='1W'?'This week':period==='1M'?'This month':period==='3M'?'Last 3 months':'This year'}</b></div><div className="bar-chart">{[38,62,48,78,65,92,73,100,82,94,70,88].map((v,i)=><div className="bar-wrap" key={i}><div className="bar" style={{height:v+'%'}}/><small>{['S','M','T','W','T','F','S','S','M','T','W','T'][i]}</small></div>)}</div></div><div className="card"><SectionTitle title="Life balance"/><Balance name="Health" value={92} color="green"/><Balance name="Financial" value={78} color="gold"/><Balance name="Personal" value={85} color="blue"/><Balance name="Family" value={90} color="purple"/><div className="insight-note"><Sparkles size={17}/><span>Your strongest area is Health. Consider giving Financial goals a little more attention.</span></div></div></div></>}
+ {screen==='Coach'&&<div className="coach-layout"><div className="card coach-main"><div className="coach-head"><div className="coach-avatar"><Sparkles size={25}/></div><div><b>Resolute AI Coach</b><small><span className="green-dot"/> Ready to help you move forward</small></div><span className="coach-pill">PERSONAL COACH</span></div><div className="chat-stream">{messages.map((m,i)=><div className={i%2===0?'coach-message':'user-message'} key={i}>{i%2===0&&<Sparkles size={15}/>}<span>{m}</span></div>)}</div><div className="suggestions"><button onClick={()=>setChat('Help me prioritize my goals this week.')}>Prioritize my week</button><button onClick={()=>setChat('I am falling behind. Help me reset my plan.')}>Help me get back on track</button><button onClick={()=>setChat('Give me a progress review.')}>Review my progress</button></div><div className="chat-input"><input value={chat} onChange={e=>setChat(e.target.value)} onKeyDown={e=>e.key==='Enter'&&askCoach()} placeholder="Ask your coach anything..."/><button onClick={askCoach}><Send size={17}/></button></div><small className="prototype-note">Interactive demo · Coaching replies are sample content, not connected to an AI service.</small></div><div className="card coach-side"><div className="eyebrow">YOUR WEEKLY SNAPSHOT</div><h3>You're building momentum.</h3><p className="muted">Your consistency is trending upward. Protect the routines that are working.</p><div className="coach-metric"><b>87%</b><span>Weekly consistency</span></div><div className="coach-tip"><Lightbulb/><div><b>Coach's suggestion</b><p>Break your biggest goal into one action you can finish in under 30 minutes.</p></div></div></div></div>}
+ {screen==='Achievements'&&<><div className="achievement-hero"><div className="trophy-big"><Trophy size={48}/></div><div><div className="eyebrow light">YOUR JOURNEY, RECOGNIZED</div><h2>Every milestone matters.</h2><p>You've earned 8 achievements and completed 8 of 12 goals.</p></div><div className="achievement-total"><b>08</b><small>BADGES EARNED</small></div></div><div className="section-heading"><h2>Your badges</h2><span>Keep pushing your limits.</span></div><div className="badge-grid">{[{icon:'🏆',name:'Goal Crusher',desc:'Complete 5 goals',earned:true},{icon:'👑',name:'Consistent Achiever',desc:'Maintain a 10-day streak',earned:true},{icon:'⛰️',name:'Peak Performer',desc:'Reach 90% progress',earned:true},{icon:'🔥',name:'On Fire',desc:'Build a 20-day streak',earned:false},{icon:'💎',name:'Diamond Focus',desc:'Complete 30 focus sessions',earned:false},{icon:'🌟',name:'Life in Balance',desc:'Progress in all categories',earned:false}].map(b=><div className={'card badge-card '+(!b.earned?'locked':'')} key={b.name}><div className="badge-medal">{b.icon}</div><b>{b.name}</b><small>{b.desc}</small>{b.earned?<span className="earned"><CheckCircle2 size={13}/> Earned</span>:<span className="locked-label">Not yet unlocked</span>}</div>)}</div></>}
+ </div></main>
+ {modal&&<div className="modal-backdrop" onClick={()=>setModal(false)}><div className="modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><div className="eyebrow">MAKE IT HAPPEN</div><h2>Create a new goal</h2></div><button className="icon-btn" onClick={()=>setModal(false)}><X/></button></div><label>What do you want to achieve?</label><input className="modal-input" autoFocus value={newTitle} onChange={e=>setNewTitle(e.target.value)} placeholder="e.g. Launch my new business"/><label>Choose a category</label><select className="modal-input" value={newCategory} onChange={e=>setNewCategory(e.target.value)}>{categories.slice(1).map(c=><option key={c}>{c}</option>)}</select><div className="modal-actions"><button className="outline-btn" onClick={()=>setModal(false)}>Cancel</button><button className="primary-btn" onClick={addGoal}>Create goal <ArrowRight size={15}/></button></div></div></div>}
+ {toast&&<div className="toast"><CheckCircle2 size={17}/>{toast}</div>}
+ </div>
 }
-
-function AppContent() {
-  const { user, profile, loading: authLoading } = useAuth();
-  const { resolves, loading: resolvesLoading, createResolve, refetch } = useResolves();
-  const [currentScreen, setCurrentScreen] = useState<Screen>('welcome');
-  const [isDarkMode, setIsDarkMode] = useState(false);
-  const [currentResolve, setCurrentResolve] = useState<Partial<PaktData>>({});
-
-  // Check if onboarding is completed
-  useEffect(() => {
-    if (user && profile) {
-      if (!profile.onboarding_completed) {
-        setCurrentScreen('onboarding');
-      } else {
-        setCurrentScreen('dashboard');
-      }
-    }
-  }, [user, profile]);
-
-  const navigate = (screen: Screen) => {
-    setCurrentScreen(screen);
-  };
-
-  const updateResolveData = (data: Partial<PaktData>) => {
-    setCurrentResolve({ ...currentResolve, ...data });
-  };
-
-  const completeResolve = async () => {
-    if (!user || !currentResolve.name || !currentResolve.category) {
-      console.error('Missing required data to create Resolve');
-      return;
-    }
-
-    try {
-      // Create the Resolve in the database
-      const newResolve = await createResolve({
-        user_id: user.id,
-        name: currentResolve.name,
-        description: currentResolve.description || '',
-        target_outcome: currentResolve.targetOutcome || '',
-        deadline: currentResolve.deadline || new Date().toISOString(),
-        category: currentResolve.category,
-      });
-
-      // Create milestones if any
-      if (currentResolve.milestones && currentResolve.milestones.length > 0) {
-        for (let i = 0; i < currentResolve.milestones.length; i++) {
-          const milestone = currentResolve.milestones[i];
-          await MilestoneService.createMilestone({
-            pakt_id: newResolve.id,
-            user_id: user.id,
-            name: milestone.name,
-            due_date: milestone.dueDate,
-            notes: milestone.notes || '',
-            importance: milestone.importance || 3,
-            completed: false,
-            order_index: i,
-          });
-        }
-      }
-
-      // Create reminders if configured
-      if (currentResolve.reminders) {
-        await ReminderService.createReminder({
-          pakt_id: newResolve.id,
-          user_id: user.id,
-          frequency: currentResolve.reminders.frequency,
-          time: currentResolve.reminders.time,
-          days: currentResolve.reminders.days || null,
-        });
-      }
-
-      // Clear current Resolve and navigate to dashboard
-      setCurrentResolve({});
-      await refetch(); // Refresh Resolves list
-      navigate('dashboard');
-    } catch (error) {
-      console.error('Error creating Resolve:', error);
-      alert('Failed to create Resolve. Please try again.');
-    }
-  };
-
-  // Show loading while checking auth
-  if (authLoading) {
-    return <LoadingScreen />;
-  }
-
-  // Show authentication screen if not authenticated
-  if (!user) {
-    // You can show welcome screen first, then auth screen
-    if (currentScreen === 'welcome') {
-      return <WelcomeScreen onGetStarted={() => setCurrentScreen('auth')} onExplore={() => setCurrentScreen('auth')} />;
-    }
-    return <AuthScreen onSuccess={() => setCurrentScreen('dashboard')} />;
-  }
-
-  const renderScreen = () => {
-    switch (currentScreen) {
-      case 'welcome':
-        return <WelcomeScreen onGetStarted={() => setCurrentScreen('auth')} onExplore={() => setCurrentScreen('auth')} />;
-      case 'onboarding':
-        return <OnboardingFlow onComplete={() => navigate('categorySelection')} onSkip={() => navigate('dashboard')} />;
-      case 'categorySelection':
-        return <CategorySelection onSelect={(category) => { updateResolveData({ category }); navigate('paktNaming'); }} />;
-      case 'paktNaming':
-        return <PaktNaming currentPakt={currentResolve} onUpdate={updateResolveData} onContinue={() => navigate('milestoneBuilder')} onBack={() => navigate('categorySelection')} />;
-      case 'milestoneBuilder':
-        return <MilestoneBuilder currentPakt={currentResolve} onUpdate={updateResolveData} onContinue={() => navigate('reminderSetup')} onBack={() => navigate('paktNaming')} />;
-      case 'reminderSetup':
-        return <ReminderSetupLive currentPakt={currentResolve} onUpdate={updateResolveData} onComplete={completeResolve} onBack={() => navigate('milestoneBuilder')} />;
-      case 'dashboard':
-        return <PaktDashboardLive onNavigate={navigate} isDarkMode={isDarkMode} />;
-      case 'achievements':
-        return <AchievementBoardLive onBack={() => navigate('dashboard')} isDarkMode={isDarkMode} />;
-      case 'insights':
-        return <InsightsOverviewLive onBack={() => navigate('dashboard')} isDarkMode={isDarkMode} />;
-      case 'templates':
-        return <TemplateLibrary onUseTemplate={(template) => { updateResolveData(template); navigate('paktNaming'); }} onBack={() => navigate('dashboard')} />;
-      case 'premium':
-        return <PremiumFeatures onBack={() => navigate('dashboard')} onUpgrade={() => navigate('dashboard')} />;
-      case 'settings':
-        return <SettingsScreenLive isDarkMode={isDarkMode} onToggleDarkMode={() => setIsDarkMode(!isDarkMode)} onBack={() => navigate('dashboard')} />;
-      default:
-        return <WelcomeScreen onGetStarted={() => navigate('onboarding')} onExplore={() => navigate('templates')} />;
-    }
-  };
-
-  return (
-    <div className={`min-h-screen ${isDarkMode ? 'bg-[#1a1625]' : 'bg-[#F4F4F6]'} transition-colors duration-300`}>
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={currentScreen}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -20 }}
-          transition={{ duration: 0.3 }}
-        >
-          {renderScreen()}
-        </motion.div>
-      </AnimatePresence>
-    </div>
-  );
-}
-
-// Main App component with AuthProvider wrapper
-export default function App() {
-  return (
-    <AuthProvider>
-      <AppContent />
-    </AuthProvider>
-  );
-}
+function Stat({icon:Icon,label,value,foot}:any){return <div className="card stat-card"><div className="stat-icon"><Icon size={18}/></div><div className="stat-label">{label}</div><div className="stat-value">{value}</div><div className="stat-foot">{foot}</div></div>}
+function SectionTitle({title,action,onClick}:any){return <div className="section-title"><h3>{title}</h3>{action&&<button onClick={onClick}>{action} <ArrowRight size={14}/></button>}</div>}
+function GoalRow({goal,onClick}:any){return <button className="goal-row" onClick={onClick}><div className="goal-mini-icon">{goal.category==='Health'?<HeartPulse/>:goal.category==='Career'?<BriefcaseBusiness/>:<Target/>}</div><div className="goal-row-main"><b>{goal.title}</b><small>{goal.category} · Due {goal.due}</small><div className="progress-track"><i style={{width:goal.progress+'%'}}/></div></div><strong>{goal.progress}%</strong><ChevronRight size={17}/></button>}
+function Task({task,toggle}:any){return <button className="task-row" onClick={()=>toggle(task.id)}><span className={'task-check '+(task.done?'done':'')}>{task.done&&<Check size={14}/>}</span><span className={task.done?'task-done':''}>{task.text}</span><span className="task-trailing">{task.done?'Completed':'To do'}</span></button>}
+function Balance({name,value,color}:any){return <div className="balance-row"><div><span className={'balance-dot '+color}/><b>{name}</b><strong>{value}%</strong></div><div className="progress-track"><i className={color} style={{width:value+'%'}}/></div></div>}
+const css = `
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+:root{font-family:'DM Sans',sans-serif;color:#f2f6f3;background:#080d0b;font-synthesis:none}*{box-sizing:border-box}body{margin:0}.rp-root{min-height:100vh;background:radial-gradient(ellipse at 72% -20%,#123725 0,transparent 38%),#080d0b;color:#edf4ef;display:flex;font-size:14px}.sidebar{width:244px;position:fixed;inset:0 auto 0 0;background:#0c1410;border-right:1px solid #1c3025;padding:27px 16px;display:flex;flex-direction:column;z-index:5}.brand{display:flex;align-items:center;gap:11px;padding:0 8px 35px}.brand-mark{width:39px;height:39px;border:1px solid #b99a43;border-radius:12px;display:grid;place-items:center;color:#d6b34e;background:#1b261b}.brand b{font:800 14px Manrope;letter-spacing:1.1px;display:block}.brand b span{color:#d8b74f}.brand small{font-size:9px;color:#7f9687;letter-spacing:2px}.side-label,.eyebrow{font-size:10px;letter-spacing:1.65px;font-weight:800;color:#83988b}.side-label{padding:0 12px 12px}.nav-item{border:0;background:transparent;color:#91a198;padding:12px 13px;border-radius:10px;display:flex;align-items:center;gap:13px;text-align:left;margin:2px 0;font:600 13px 'DM Sans';cursor:pointer}.nav-item:hover{background:#15251c;color:#e6eee8}.nav-item.active{background:linear-gradient(90deg,#143d29,#12251b);color:#37df88;box-shadow:inset 2px 0 #26d879}.nav-item i{font-style:normal;margin-left:auto;background:#1e5137;color:#76efac;border-radius:20px;padding:2px 7px;font-size:10px}.side-bottom{margin-top:auto;position:relative}.upgrade{border:1px solid #4b4426;background:linear-gradient(145deg,#242516,#151b12);border-radius:13px;padding:15px;margin:12px 0 18px}.upgrade-icon{color:#e4c15b;margin-bottom:9px}.upgrade b{font-size:12px}.upgrade p{font-size:11px;color:#9aaa9f;line-height:1.5}.upgrade button,.section-title button,.goal-card-foot button,.text-action{border:0;background:none;color:#d9b94f;font:700 11px 'DM Sans';display:flex;align-items:center;gap:6px;cursor:pointer;padding:0}.profile{display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:0;color:#e8eee9;text-align:left;padding:10px 5px;cursor:pointer}.profile b,.profile small{display:block}.profile b{font-size:12px}.profile small{font-size:10px;color:#87988e;margin-top:3px}.profile>svg{margin-left:auto;color:#83958a}.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#1c7046,#c4a447);font-weight:800;color:white;font-size:11px}.profile-menu{position:absolute;bottom:52px;left:0;right:0;background:#17251d;border:1px solid #2b4636;border-radius:10px;padding:7px}.profile-menu button{display:block;background:none;border:0;color:#dbe6de;padding:9px;width:100%;text-align:left;cursor:pointer}.main{margin-left:244px;width:calc(100% - 244px);min-width:0}.topbar{height:70px;border-bottom:1px solid #1a2a21;display:flex;align-items:center;justify-content:space-between;padding:0 42px;background:#0b120eaa;position:sticky;top:0;z-index:4;backdrop-filter:blur(14px)}.crumb{display:flex;align-items:center;gap:9px;color:#72857a;font-size:12px}.crumb b{color:#dce6df}.top-actions{display:flex;align-items:center;gap:20px}.today-date{display:flex;align-items:center;gap:8px;color:#91a196;font-size:11px}.icon-btn{width:36px;height:36px;border:1px solid #273a2e;border-radius:10px;background:#111c15;color:#c4d0c8;display:grid;place-items:center;position:relative;cursor:pointer}.icon-btn em{position:absolute;width:6px;height:6px;background:#e0bd52;border-radius:50%;right:8px;top:7px}.avatar.small{width:31px;height:31px}.mobile-brand{display:none}.content{max-width:1440px;padding:36px 42px 65px;margin:0 auto}.page-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:27px}.page-heading .eyebrow{color:#42d88b}.page-heading h1{font:800 clamp(27px,3vw,35px) Manrope;margin:8px 0 6px;letter-spacing:-1.3px}.page-heading h1 span{color:#d8b84f}.page-heading p{color:#84968b;margin:0;font-size:13px}.primary-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#e6c65f,#b88d2c);border:0;border-radius:9px;padding:11px 17px;color:#11180f;font:800 12px 'DM Sans';cursor:pointer;box-shadow:0 5px 18px #b88d2c22}.primary-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}.card{background:linear-gradient(145deg,#121d16,#0f1712);border:1px solid #263a2d;border-radius:14px;padding:20px;box-shadow:0 10px 30px #00000014}.hero-grid{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}.score-card{background:radial-gradient(ellipse at 82% 40%,#1d5437,#10261a 55%,#111b14);border-color:#315b3e;padding:24px 26px}.card-top{display:flex;align-items:center;justify-content:space-between;gap:20px}.eyebrow.light{color:#a3c6ae}.score-card h2{font:700 21px Manrope;margin:10px 0 7px}.score-card p{color:#a2b5a8;font-size:12px;margin:0}.score-ring{width:132px;height:132px;border-radius:50%;background:conic-gradient(#28df83 var(--score),#254332 0);display:grid;place-items:center;flex-shrink:0;position:relative}.score-ring:before{content:'';position:absolute;inset:9px;border-radius:50%;background:#10251a}.score-ring>div{position:relative;text-align:center}.score-ring b{display:block;font:800 30px Manrope}.score-ring small{font-size:8px;color:#9bb3a2;letter-spacing:1px}.score-foot{border-top:1px solid #ffffff1a;margin-top:18px;padding-top:13px;display:flex;justify-content:space-between;color:#a7b8ac;font-size:10px}.score-foot>span:first-child{color:#50e398}.green-dot{display:inline-block;width:7px;height:7px;background:#32df87;border-radius:50%;margin-right:6px}.week-card{display:flex;flex-direction:column;justify-content:center}.week-number{font:800 43px Manrope;margin:12px 0 1px}.week-number span{font-size:20px;color:#829489}.week-card>b{font-size:12px;color:#b5c2b9}.progress-track{height:7px;background:#27352c;border-radius:20px;overflow:hidden}.progress-track i{height:100%;display:block;background:linear-gradient(90deg,#16b968,#51e69a);border-radius:20px}.week-card .progress-track{margin:17px 0}.week-bottom{display:flex;justify-content:space-between;align-items:center;color:#819187;font-size:10px}.week-bottom button{border:0;background:none;color:#d9b84e;display:flex;align-items:center;gap:5px;font-size:10px;font-weight:700;cursor:pointer}.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}.stat-card{padding:17px 18px}.stat-icon{width:32px;height:32px;border-radius:9px;background:#173c29;color:#49dc91;display:grid;place-items:center;margin-bottom:13px}.stat-label{font-size:11px;color:#9aa99f}.stat-value{font:800 25px Manrope;margin:5px 0}.stat-foot{font-size:10px;color:#6f8376}.two-col{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin-top:16px}.section-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.section-title h3{font:700 14px Manrope;margin:0}.section-title button{font-size:10px}.goal-list{display:flex;flex-direction:column}.goal-row{width:100%;display:flex;align-items:center;gap:12px;padding:12px 0;border:0;border-bottom:1px solid #243329;background:none;color:#e7eee9;text-align:left;cursor:pointer}.goal-row:last-child{border-bottom:0}.goal-mini-icon,.goal-icon{width:39px;height:39px;border-radius:10px;background:#1b3827;color:#4bdc91;display:grid;place-items:center;flex-shrink:0}.goal-mini-icon svg{width:18px}.goal-row-main{flex:1;min-width:0}.goal-row-main b{font-size:12px;display:block}.goal-row-main small{display:block;color:#809186;font-size:10px;margin:4px 0 8px}.goal-row-main .progress-track{height:5px}.goal-row>strong{font-size:11px;color:#59db91}.goal-row>svg{color:#728378}.task-list{display:flex;flex-direction:column}.task-row{width:100%;border:0;border-bottom:1px solid #243329;background:none;color:#dce6de;display:flex;align-items:center;gap:11px;text-align:left;padding:12px 0;cursor:pointer;font:500 12px 'DM Sans'}.task-row:last-child{border-bottom:0}.task-check{width:19px;height:19px;border:1.5px solid #5a6d60;border-radius:50%;display:grid;place-items:center;color:#0c1710;flex-shrink:0}.task-check.done{background:#2cda83;border-color:#2cda83}.task-done{color:#82948a;text-decoration:line-through}.task-trailing{margin-left:auto;color:#718277;font-size:9px}.text-action{margin-top:13px}.quote-card{margin-top:16px;display:flex;align-items:center;gap:16px;background:linear-gradient(100deg,#211f13,#141a13);border-color:#51452a}.quote-icon{width:42px;height:42px;border-radius:12px;background:#493c1b;color:#e3c15c;display:grid;place-items:center;flex-shrink:0}.quote-card .eyebrow{color:#cdb05a}.quote-card h3{font:700 14px Manrope;margin:6px 0}.quote-card p{margin:0;color:#8e9d92;font-size:11px}.quote-stars{margin-left:auto;color:#c8a847;letter-spacing:4px}.filter-row{display:flex;align-items:center;gap:8px;margin-bottom:17px;flex-wrap:wrap}.filter{border:1px solid #2a3b30;background:#111a14;color:#9aaa9f;border-radius:20px;padding:8px 14px;font:600 11px 'DM Sans';cursor:pointer}.filter.active-filter{background:#17452c;border-color:#28784a;color:#63e49d}.spacer{flex:1}.muted{color:#87988d;font-size:11px}.goal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.goal-card{padding:18px}.goal-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}.goal-icon{width:43px;height:43px}.goal-icon svg{width:21px}.dots{border:0;background:none;color:#839489;font-size:23px;cursor:pointer}.tag{display:inline-block;border:1px solid #31513a;background:#172c1d;color:#7ddba0;border-radius:20px;padding:4px 9px;font-size:9px;font-weight:700}.goal-card h3{font:700 15px Manrope;margin:11px 0 6px}.goal-card>p{color:#899a8f;font-size:11px;line-height:1.5;min-height:34px}.goal-progress-label{display:flex;justify-content:space-between;font-size:10px;color:#87988d;margin:16px 0 8px}.goal-progress-label b{color:#5cdd96}.goal-card-foot{display:flex;justify-content:space-between;align-items:center;margin-top:15px}.goal-card-foot span{display:flex;align-items:center;gap:5px;color:#829287;font-size:9px}.date-strip{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid #26362c}.date-strip button{border:1px solid #2a3d30;background:#152219;color:#b8c7bc;border-radius:8px;width:32px;height:32px;cursor:pointer}.date-strip b,.date-strip small{display:block;text-align:center}.date-strip b{font-size:12px}.date-strip small{color:#809186;font-size:10px;margin-top:4px}.daily-banner{display:flex;align-items:center;gap:12px;padding:14px;margin:16px 0;background:linear-gradient(100deg,#493b19,#242315);border:1px solid #69572b;border-radius:10px;color:#e3c35e}.daily-banner div{flex:1}.daily-banner b,.daily-banner small{display:block}.daily-banner b{font-size:12px}.daily-banner small{font-size:10px;color:#b7a86f;margin-top:4px}.daily-banner strong{font:800 18px Manrope}.roomy .task-row{padding:16px 3px}.outline-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #3a5943;background:#15251a;color:#b8d4c1;border-radius:9px;padding:10px 14px;font:700 11px 'DM Sans';cursor:pointer}.full{width:100%;margin-top:14px}.focus-number{font:800 44px Manrope;color:#e1c05a;margin:18px 0 5px}.focus-number span{font-size:17px;color:#718278}.card>h3{font:700 17px Manrope}.focus-tip,.coach-tip,.insight-note{display:flex;gap:11px;padding:14px;border-radius:10px;background:#18281d;border:1px solid #2b4c35;color:#50d990;margin:20px 0}.focus-tip div,.coach-tip div{color:#dce8df}.focus-tip b,.coach-tip b{font-size:11px}.focus-tip p,.coach-tip p{font-size:10px;color:#8fa195;line-height:1.5;margin:5px 0 0}.compact{grid-template-columns:repeat(3,1fr)}.habit-list{display:flex;flex-direction:column}.habit-row{display:flex;align-items:center;gap:13px;padding:15px 2px;border-bottom:1px solid #26362c}.habit-row:last-child{border:0}.habit-emoji{font-size:23px;width:38px}.habit-info{flex:1}.habit-info b,.habit-info small{display:block}.habit-info b{font-size:12px}.habit-info small{font-size:10px;color:#839489;margin-top:4px}.habit-count{font-size:10px;color:#92a297;margin-right:12px}.check-button{width:29px;height:29px;border:1px solid #52685a;border-radius:50%;background:transparent;color:#8ea095;display:grid;place-items:center;cursor:pointer}.check-button.checked{background:#22ce78;border-color:#22ce78;color:#0b180f}.streak-card{margin-top:15px;display:flex;align-items:center;gap:14px;color:#e1bd4f}.streak-card div:nth-child(2){flex:1;color:#e9eee9}.streak-card b{font-size:12px}.streak-card p{font-size:10px;color:#8fa095;margin:5px 0 0}.streak-days{display:flex;gap:7px}.streak-days span{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#253229;color:#829187;font-size:9px}.streak-days .done-day{background:#1e6a40;color:#a4f3c2}.chart-legend{display:flex;justify-content:space-between;color:#9caca1;font-size:10px;margin:15px 0}.chart-legend span{display:flex;align-items:center;gap:7px}.chart-legend i{width:8px;height:8px;background:#2fdb85;border-radius:2px}.chart-legend b{font-weight:500}.bar-chart{height:190px;display:flex;align-items:flex-end;gap:12px;padding:12px 5px 0;border-bottom:1px solid #304137}.bar-wrap{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px}.bar{width:min(100%,24px);background:linear-gradient(180deg,#54e69b,#137542);border-radius:5px 5px 1px 1px;min-height:5px}.bar-wrap small{color:#84958a;font-size:9px}.balance-row{margin:18px 0}.balance-row>div:first-child{display:flex;align-items:center;gap:8px;margin-bottom:8px}.balance-row b{font-size:11px;flex:1}.balance-row strong{font-size:11px;color:#c9d6cd}.balance-dot{width:8px;height:8px;border-radius:50%}.green{background:#37d88a!important}.gold{background:#d9b64f!important}.blue{background:#58a9e8!important}.purple{background:#b58ae8!important}.progress-track i.gold{background:#d9b64f}.progress-track i.blue{background:#58a9e8}.progress-track i.purple{background:#b58ae8}.insight-note{font-size:10px;line-height:1.5;margin-bottom:0}.coach-layout{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}.coach-main{min-height:520px;display:flex;flex-direction:column}.coach-head{display:flex;align-items:center;gap:11px;border-bottom:1px solid #26362c;padding-bottom:15px}.coach-avatar{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#1c7046,#b79642);display:grid;place-items:center;color:#e8d38c}.coach-head b,.coach-head small{display:block}.coach-head b{font-size:13px}.coach-head small{font-size:10px;color:#8fa196;margin-top:5px}.coach-pill{margin-left:auto;color:#d8b951;font-size:8px;letter-spacing:1px;border:1px solid #61522c;border-radius:20px;padding:6px 9px}.chat-stream{flex:1;padding:22px 0;display:flex;flex-direction:column;gap:13px}.coach-message,.user-message{max-width:85%;padding:13px;border-radius:12px;font-size:11px;line-height:1.6;display:flex;gap:9px}.coach-message{background:#1a2d20;color:#c9d9ce;align-self:flex-start}.coach-message svg{color:#50d992;flex-shrink:0;margin-top:2px}.user-message{background:#214c33;color:#e3f2e8;align-self:flex-end}.suggestions{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px}.suggestions button{border:1px solid #35533d;background:#14251a;color:#9bc7a9;border-radius:20px;padding:7px 10px;font-size:9px;cursor:pointer}.chat-input{display:flex;gap:8px;background:#0b120e;border:1px solid #304737;border-radius:10px;padding:6px}.chat-input input{flex:1;background:transparent;border:0;outline:0;color:white;padding:7px;font:11px 'DM Sans'}.chat-input button{width:34px;height:34px;border:0;border-radius:8px;background:#28d57e;color:#07140c;display:grid;place-items:center;cursor:pointer}.prototype-note{color:#708177;font-size:9px;margin-top:10px}.coach-side{align-self:start}.coach-side h3{font:700 18px Manrope}.coach-metric{display:flex;align-items:baseline;gap:10px;margin:25px 0}.coach-metric b{font:800 38px Manrope;color:#49dc91}.coach-metric span{font-size:10px;color:#91a297}.coach-tip{margin-top:12px}.achievement-hero{display:flex;align-items:center;gap:20px;background:radial-gradient(ellipse at 80%,#4d411c,#17251a 60%);border:1px solid #62532b;border-radius:14px;padding:25px}.trophy-big{width:75px;height:75px;border-radius:20px;background:#51431c;color:#e6c65b;display:grid;place-items:center}.achievement-hero h2{font:800 22px Manrope;margin:8px 0}.achievement-hero p{font-size:11px;color:#a5b2a8;margin:0}.achievement-total{margin-left:auto;text-align:center}.achievement-total b,.achievement-total small{display:block}.achievement-total b{font:800 35px Manrope;color:#e5c55c}.achievement-total small{font-size:8px;color:#c1ae70;letter-spacing:1px}.section-heading{display:flex;align-items:baseline;gap:12px;margin:26px 0 14px}.section-heading h2{font:700 16px Manrope;margin:0}.section-heading span{color:#7f9085;font-size:10px}.badge-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.badge-card{text-align:center;display:flex;align-items:center;flex-direction:column;padding:20px 12px}.badge-medal{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#66511d,#292415);font-size:30px;border:2px solid #b99b43;box-shadow:0 0 20px #b99b4322;margin-bottom:13px}.badge-card>b{font-size:12px}.badge-card>small{font-size:9px;color:#83948a;margin:5px 0 12px}.earned,.locked-label{font-size:9px;color:#55d995;display:flex;align-items:center;gap:4px}.locked .badge-medal{filter:grayscale(1);opacity:.5}.locked-label{color:#76857b}.modal-backdrop{position:fixed;inset:0;background:#000b;z-index:20;display:grid;place-items:center;padding:20px}.modal{width:min(100%,440px);background:#111b14;border:1px solid #3c5844;border-radius:16px;padding:24px;box-shadow:0 20px 80px #0009}.modal-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px}.modal h2{font:800 22px Manrope;margin:7px 0}.modal label{display:block;font-size:11px;color:#aab9af;margin:15px 0 8px}.modal-input{width:100%;padding:12px;border-radius:8px;border:1px solid #354b3b;background:#0a110c;color:#edf4ef;outline:0;font:12px 'DM Sans'}.modal-input:focus{border-color:#36ce7c}.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:23px}.toast{position:fixed;right:24px;bottom:24px;z-index:30;background:#173b27;border:1px solid #3c8657;color:#c8f4d6;border-radius:10px;padding:13px 17px;display:flex;align-items:center;gap:9px;box-shadow:0 10px 35px #0008;font-size:11px}.toast svg{color:#50e69a}
+@media(max-width:1100px){.content{padding:28px 24px}.topbar{padding:0 24px}.stats-grid{grid-template-columns:repeat(2,1fr)}.goal-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){.sidebar{display:none}.main{margin-left:0;width:100%}.topbar{height:58px;padding:0 16px}.mobile-brand{display:flex;align-items:center;gap:7px;border:0;background:none;color:#e5c35a;font:800 12px Manrope}.mobile-brand svg{width:19px}.crumb,.today-date{display:none}.top-actions{gap:10px}.content{padding:24px 15px 90px}.page-heading{align-items:flex-start;gap:12px}.page-heading h1{font-size:25px}.page-heading p{font-size:11px;max-width:250px;line-height:1.5}.page-heading>.primary-btn{padding:10px;font-size:10px;white-space:nowrap}.hero-grid,.two-col,.coach-layout{grid-template-columns:1fr}.score-card{padding:19px}.score-card h2{font-size:17px}.score-ring{width:105px;height:105px}.score-ring b{font-size:25px}.week-card{padding:18px}.stats-grid{gap:9px}.stat-card{padding:13px}.stat-value{font-size:21px}.stat-foot{font-size:9px}.card{padding:16px}.goal-grid,.badge-grid{grid-template-columns:1fr}.quote-stars{display:none}.quote-card{align-items:flex-start}.streak-card{flex-wrap:wrap}.streak-days{width:100%;justify-content:space-between}.achievement-hero{padding:17px;gap:12px}.trophy-big{width:55px;height:55px}.achievement-hero h2{font-size:16px}.achievement-hero p{font-size:9px}.achievement-total b{font-size:27px}.filter-row{gap:5px}.filter{padding:7px 10px}.compact{grid-template-columns:repeat(2,1fr)}.coach-main{min-height:480px}.coach-pill{display:none}.badge-grid{grid-template-columns:repeat(2,1fr)}.badge-card{padding:17px 8px}.task-trailing{font-size:8px}.goal-row{gap:8px}.goal-row>strong{font-size:10px}.goal-mini-icon{width:33px;height:33px}.bar-chart{gap:7px}.score-foot{font-size:9px}}
+`;
+export default App;
