@@ -1,11 +1,112 @@
-import{apiCall}from'../lib/neon-api';
+import { neon } from '../lib/neon-data';
+import type { Database } from '../types/database';
 
-export class ReminderService{
-static async getPaktReminder(...args:any[]):Promise<any>{return apiCall('/api/v1/reminders/getPaktReminder',{method:'POST',body:{args}});}
-static async getUserReminders(...args:any[]):Promise<any>{return apiCall('/api/v1/reminders/getUserReminders',{method:'POST',body:{args}});}
-static async createReminder(...args:any[]):Promise<any>{return apiCall('/api/v1/reminders/createReminder',{method:'POST',body:{args}});}
-static async updateReminder(...args:any[]):Promise<any>{return apiCall('/api/v1/reminders/updateReminder',{method:'POST',body:{args}});}
-static async toggleReminder(...args:any[]):Promise<any>{return apiCall('/api/v1/reminders/toggleReminder',{method:'POST',body:{args}});}
-static async deleteReminder(...args:any[]):Promise<any>{return apiCall('/api/v1/reminders/deleteReminder',{method:'POST',body:{args}});}
-static async upsertPaktReminder(...args:any[]):Promise<any>{return apiCall('/api/v1/reminders/upsertPaktReminder',{method:'POST',body:{args}});}
+type Reminder = Database['public']['Tables']['reminders']['Row'];
+type ReminderInsert = Database['public']['Tables']['reminders']['Insert'];
+type ReminderUpdate = Database['public']['Tables']['reminders']['Update'];
+
+export class ReminderService {
+  /**
+   * Get reminder for a Resolve
+   */
+  static async getPaktReminder(paktId: string): Promise<Reminder | null> {
+    const { data, error } = await neon
+      .from('reminders')
+      .select('*')
+      .eq('resolve_id', paktId)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') {
+        // No reminder found
+        return null;
+      }
+      throw error;
+    }
+    return data;
+  }
+
+  /**
+   * Get all reminders for a user
+   */
+  static async getUserReminders(userId: string): Promise<Reminder[]> {
+    const { data, error } = await neon
+      .from('reminders')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('enabled', true);
+
+    if (error) throw error;
+    return data || [];
+  }
+
+  /**
+   * Create a reminder
+   */
+  static async createReminder(reminder: ReminderInsert): Promise<Reminder> {
+    const { data, error } = await neon
+      .from('reminders')
+      .insert(reminder)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data;
+  }
+
+  /**
+   * Update a reminder
+   */
+  static async updateReminder(reminderId: string, updates: ReminderUpdate): Promise<Reminder> {
+    const { data, error } = await neon
+      .from('reminders')
+      .update(updates)
+      .eq('id', reminderId)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data;
+  }
+
+  /**
+   * Toggle reminder enabled/disabled
+   */
+  static async toggleReminder(reminderId: string, enabled: boolean): Promise<Reminder> {
+    return this.updateReminder(reminderId, { enabled });
+  }
+
+  /**
+   * Delete a reminder
+   */
+  static async deleteReminder(reminderId: string): Promise<void> {
+    const { error } = await neon
+      .from('reminders')
+      .delete()
+      .eq('id', reminderId);
+
+    if (error) throw error;
+  }
+
+  /**
+   * Create or update reminder for a Resolve
+   */
+  static async upsertPaktReminder(
+    paktId: string,
+    userId: string,
+    reminderData: Omit<ReminderInsert, 'resolve_id' | 'user_id'>
+  ): Promise<Reminder> {
+    const existing = await this.getPaktReminder(paktId);
+
+    if (existing) {
+      return this.updateReminder(existing.id, reminderData);
+    } else {
+      return this.createReminder({
+        ...reminderData,
+        resolve_id: paktId,
+        user_id: userId,
+      });
+    }
+  }
 }
+
