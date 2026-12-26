@@ -31,7 +31,7 @@ export class HabitNotificationService {
       if (schedules.length === 0) return;
 
       // Get user
-      const { data: { user } } = await neon.auth.getUser();
+      const { data: { user } } = await neon.auth.getSession();
       if (!user) return;
 
       // Check if user has daily habit reminders enabled

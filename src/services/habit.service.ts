@@ -53,7 +53,7 @@ export class HabitService {
    * Create a new habit with schedules
    */
   static async createHabit(data: CreateHabitData): Promise<Habit> {
-    const { data: { user } } = await neon.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     // Create habit
@@ -111,7 +111,7 @@ export class HabitService {
    * Also handles weekly cycle resets
    */
   static async getHabits(): Promise<Habit[]> {
-    const { data: { user } } = await neon.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     const { data, error } = await neon
@@ -220,7 +220,7 @@ export class HabitService {
    * Get completed habits
    */
   static async getCompletedHabits(): Promise<Habit[]> {
-    const { data: { user } } = await neon.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     try {
@@ -331,7 +331,7 @@ export class HabitService {
    * Get a single habit by ID
    */
   static async getHabit(habitId: string): Promise<Habit | null> {
-    const { data: { user } } = await neon.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     const { data, error } = await neon
@@ -368,7 +368,7 @@ export class HabitService {
    * Update a habit
    */
   static async updateHabit(habitId: string, updates: Partial<Habit>): Promise<Habit> {
-    const { data: { user } } = await neon.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     const { data, error } = await neon
@@ -398,7 +398,7 @@ export class HabitService {
    * Delete a habit (soft delete by setting enabled to false)
    */
   static async deleteHabit(habitId: string): Promise<void> {
-    const { data: { user } } = await neon.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     const { error } = await neon
@@ -414,7 +414,7 @@ export class HabitService {
    * Mark a habit as completed for a specific date (upsert to handle duplicates)
    */
   static async completeHabit(habitId: string, date: string, notes?: string): Promise<HabitCompletion> {
-    const { data: { user } } = await neon.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     // Use upsert to handle duplicate key errors
@@ -452,7 +452,7 @@ export class HabitService {
    * Mark a habit as missed for a specific date
    */
   static async markHabitMissed(habitId: string, date: string): Promise<HabitCompletion> {
-    const { data: { user } } = await neon.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     // Use upsert to handle duplicate key errors
@@ -489,7 +489,7 @@ export class HabitService {
    * Update habit status for a specific date (completed or missed)
    */
   static async updateHabitStatus(habitId: string, date: string, status: 'completed' | 'missed', notes?: string): Promise<HabitCompletion> {
-    const { data: { user } } = await neon.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     const { data, error } = await neon
@@ -516,7 +516,7 @@ export class HabitService {
    * Unmark a habit as completed for a specific date
    */
   static async uncompleteHabit(habitId: string, date: string): Promise<void> {
-    const { data: { user } } = await neon.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     const { error } = await neon
@@ -556,7 +556,7 @@ export class HabitService {
    * This should be called daily to mark habits as missed
    */
   static async autoMarkMissedHabits(): Promise<void> {
-    const { data: { user } } = await neon.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     const yesterday = new Date();
@@ -596,7 +596,7 @@ export class HabitService {
 
       // If scheduled but not completed, mark as missed
       if (!completions || completions.length === 0) {
-        const { data: { user } } = await neon.auth.getUser();
+        const { data: { user } } = await neon.auth.getSession();
         if (user) {
           await this.markHabitMissed(habit.id, yesterdayDate);
           // Notification is sent automatically by markHabitMissed

@@ -69,7 +69,9 @@
       "router": {},
       "eas": {
         "projectId": "3fd4af30-6d0e-4455-8a28-07f929aa6d24"
-      }
+      },
+      "neonAuthUrl": "https://ep-quiet-credit-boskrcg3.neonauth.c-11.us-east-2.aws.neon.tech/resolute_plan/auth",
+      "apiUrl": "https://resolute-plan-api-prelaunch.hwy99signs.workers.dev"
     }
   }
 }
