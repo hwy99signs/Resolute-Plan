@@ -11,8 +11,10 @@ export default function AuthScreen() {
   const router = useRouter();
   const { t } = useLanguage();
   const { colors } = useTheme();
-  const { signIn, signUp: signUpUser } = useAuth();
+  const { signIn, signUp: signUpUser, verifyEmail } = useAuth();
   const [isSignUp, setIsSignUp] = useState(false); // Default to Sign In
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [verificationCode, setVerificationCode] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -42,12 +44,13 @@ export default function AuthScreen() {
     setLoading(true);
 
     try {
-      if (isSignUp) {
-        // Sign up - will auto-login if email verification is disabled
-        await signUpUser(email, password, fullName || undefined);
-        // If signup succeeds and user is auto-logged in, navigate to dashboard
-        // The AuthContext will handle setting the user and session
+      if (isVerifying) {
+        await verifyEmail(email, verificationCode, password);
         router.replace('/dashboard');
+      } else if (isSignUp) {
+        await signUpUser(email, password, fullName || undefined);
+        setIsVerifying(true);
+        Alert.alert('Verify your email', 'We sent a verification code to your email. Enter it here to finish creating your account.');
       } else {
         // Sign in
         await signIn(email, password);
@@ -95,7 +98,7 @@ export default function AuthScreen() {
 
           {/* Form */}
           <View style={styles.form}>
-            {isSignUp && (
+            {isSignUp && !isVerifying && (
               <View style={styles.inputContainer}>
                 <Text style={styles.label}>{t('auth.fullName')}</Text>
                 <TextInput
@@ -121,11 +124,11 @@ export default function AuthScreen() {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
-                editable={!loading}
+                editable={!loading && !isVerifying}
               />
             </View>
 
-            <View style={styles.inputContainer}>
+            {!isVerifying && <View style={styles.inputContainer}>
               <Text style={styles.label}>{t('auth.password')}</Text>
               <View style={styles.passwordContainer}>
                 <TextInput
@@ -147,9 +150,11 @@ export default function AuthScreen() {
                   <Text style={styles.eyeIcon}>{showPassword ? '👁️' : '👁️‍🗨️'}</Text>
                 </TouchableOpacity>
               </View>
-            </View>
+            </View>}
 
-            {isSignUp && (
+            {isVerifying && <View style={styles.inputContainer}><Text style={styles.label}>Email verification code</Text><TextInput style={styles.input} value={verificationCode} onChangeText={setVerificationCode} keyboardType="number-pad" autoComplete="one-time-code" placeholder="Enter code from email" editable={!loading}/></View>}
+
+            {isSignUp && !isVerifying && (
               <View style={styles.inputContainer}>
                 <Text style={styles.label}>{t('auth.confirmPassword')}</Text>
                 <View style={styles.passwordContainer}>
@@ -186,13 +191,13 @@ export default function AuthScreen() {
                 <ActivityIndicator color="#3C2B63" />
               ) : (
                 <Text style={styles.submitButtonText}>
-                  {isSignUp ? t('auth.signUp') : t('auth.signIn')}
+                  {isVerifying ? 'Verify email' : isSignUp ? t('auth.signUp') : t('auth.signIn')}
                 </Text>
               )}
             </TouchableOpacity>
 
             {/* Toggle Sign In/Sign Up */}
-            <View style={styles.toggleContainer}>
+            {!isVerifying && <View style={styles.toggleContainer}>
               <Text style={styles.toggleText}>
                 {isSignUp ? t('auth.alreadyHaveAccount') : t('auth.dontHaveAccount')}
               </Text>
@@ -211,7 +216,8 @@ export default function AuthScreen() {
                   {isSignUp ? t('auth.signIn') : t('auth.signUp')}
                 </Text>
               </TouchableOpacity>
-            </View>
+            </View>}
+            {isVerifying && <TouchableOpacity onPress={()=>{setIsVerifying(false);setIsSignUp(false);setVerificationCode('');}}><Text style={styles.toggleLink}>Back to sign in</Text></TouchableOpacity>}
           </View>
 
           {/* Info */}
