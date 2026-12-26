@@ -9,7 +9,7 @@ import { getIconSize, getSpacing } from '../utils/responsive';
 export default function BottomTabBar() {
   const router = useRouter();
   const pathname = usePathname();
-  const { colors, isDarkMode } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
   const tabs = [
