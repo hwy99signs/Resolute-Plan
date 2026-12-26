@@ -24,6 +24,7 @@ export interface Notification {
   message: string;
   read: boolean;
   metadata?: any;
+  dedupe_key?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -36,6 +37,7 @@ export interface CreateNotificationData {
   metadata?: any;
 }
 
+const activeNotificationRuns = new Set<string>();
 export class NotificationService {
   /**
    * Create a new notification
@@ -49,6 +51,7 @@ export class NotificationService {
         title: data.title,
         message: data.message,
         metadata: data.metadata || null,
+        dedupe_key: data.metadata?.dedupe_key || null,
         read: false,
       })
       .select()
@@ -314,6 +317,9 @@ export class NotificationService {
    */
   static async processAllNotifications(userId: string): Promise<void> {
     if (!userId) throw new Error('A signed-in user is required.');
+    if (activeNotificationRuns.has(userId)) return;
+    activeNotificationRuns.add(userId);
+    try {
     await this.processReminderNotifications(userId);
     await this.processDailyMotivation(userId);
     const today = new Date().toISOString().slice(0, 10);
@@ -321,13 +327,13 @@ export class NotificationService {
     const [{ data: milestones, error: milestoneError }, { data: resolves, error: resolveError }, { data: existing, error: existingError }] = await Promise.all([
       neon.from('milestones').select('id,name,resolve_id,due_date,completed').eq('user_id', userId).eq('completed', false).not('due_date', 'is', null).lte('due_date', horizon).limit(250),
       neon.from('resolves').select('id,name').eq('user_id', userId).limit(250),
-      neon.from('notifications').select('type,metadata').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
+      neon.from('notifications').select('type,metadata,dedupe_key').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
     ]);
     if (milestoneError) throw milestoneError;
     if (resolveError) throw resolveError;
     if (existingError) throw existingError;
     const resolveNames = new Map((resolves || []).map((r: any) => [r.id, r.name]));
-    const seen = new Set((existing || []).map((row: any) => row.metadata?.dedupe_key).filter(Boolean));
+    const seen = new Set((existing || []).map((row: any) => (row.dedupe_key || row.metadata?.dedupe_key)).filter(Boolean));
     for (const milestone of milestones || []) {
       const due = String(milestone.due_date).slice(0, 10);
       const daysUntil = Math.round((Date.parse(due + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000);
@@ -342,6 +348,7 @@ export class NotificationService {
       }
       seen.add(dedupe);
     }
+    } finally { activeNotificationRuns.delete(userId); }
   }
 
   /** Process the current user's reminders and scheduled habit prompts. */
@@ -401,7 +408,7 @@ export class NotificationService {
     const [{ data: profile, error: profileError }, { data: settings, error: settingsError }, { data: existing, error: existingError }] = await Promise.all([
       neon.from('profiles').select('full_name,notification_preferences').eq('id', userId).single(),
       neon.from('user_settings').select('timezone').eq('user_id', userId).maybeSingle(),
-      neon.from('notifications').select('id,metadata').eq('user_id', userId).eq('type', 'daily_motivation').order('created_at', { ascending: false }).limit(5),
+      neon.from('notifications').select('id,metadata,dedupe_key').eq('user_id', userId).eq('type', 'daily_motivation').order('created_at', { ascending: false }).limit(5),
     ]);
     if (profileError) throw profileError;
     if (settingsError) throw settingsError;
@@ -411,7 +418,7 @@ export class NotificationService {
     const timezone = settings?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const date = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const dedupe = 'daily-motivation:' + date;
-    if ((existing || []).some((row: any) => row.metadata?.dedupe_key === dedupe)) return;
+    if ((existing || []).some((row: any) => (row.dedupe_key || row.metadata?.dedupe_key) === dedupe)) return;
     const messages = ['Small, consistent steps create extraordinary progress. Choose one meaningful action and complete it today.', 'You do not need a perfect day. You need one intentional step in the direction you chose.', 'Your future is shaped by what you practice today. Keep your promise to yourself.', 'Progress compounds. Give your most important goal a little attention today.'];
     const index = Math.floor((Date.now() / 86400000) % messages.length);
     await this.createNotification({ user_id: userId, type: 'daily_motivation', title: 'A note from Ronzae', message: messages[index], metadata: { dedupe_key: dedupe } });
