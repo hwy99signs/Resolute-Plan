@@ -5,6 +5,13 @@ type Profile = Database['public']['Tables']['profiles']['Row'];
 type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
 
 export class ProfileService {
+  static async ensureProfile(user: { id: string; email: string; name?: string | null; image?: string | null }): Promise<Profile> {
+    const { data, error } = await neon.from('profiles').upsert({ id: user.id, email: user.email, full_name: user.name ?? null, avatar_url: user.image ?? null }, { onConflict: 'id' }).select().single();
+    if (error) throw error;
+    await neon.from('user_settings').upsert({ user_id: user.id }, { onConflict: 'user_id' });
+    return data as Profile;
+  }
+
   /**
    * Get current user's profile
    */

@@ -1,6 +1,7 @@
 import React, { FormEvent, useEffect, useState } from "react";
 import { ChevronDown, LogIn, LogOut, ShieldCheck, UserRound, X } from "lucide-react";
 import { NeonAuthClient, NeonAuthUser } from "../lib/neon-auth";
+import { ProfileService } from "../services/profile.service";
 
 type Mode = "signin" | "signup" | "verify";
 
@@ -20,7 +21,7 @@ export default function NeonAuthMenu() {
   useEffect(() => {
     let mounted = true;
     NeonAuthClient.getSession()
-      .then((snapshot) => { if (mounted) setUser(snapshot.user); })
+      .then(async (snapshot) => { if (snapshot.user) await ProfileService.ensureProfile(snapshot.user); if (mounted) setUser(snapshot.user); })
       .catch((err) => { if (mounted) setError(err.message); });
     return () => { mounted = false; };
   }, []);
@@ -35,6 +36,7 @@ export default function NeonAuthMenu() {
 
   const refreshUser = async () => {
     const snapshot = await NeonAuthClient.getSession();
+    if (snapshot.user) await ProfileService.ensureProfile(snapshot.user);
     setUser(snapshot.user);
     return snapshot.user;
   };
