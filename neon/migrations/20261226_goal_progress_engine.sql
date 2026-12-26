@@ -153,6 +153,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS resolves_id_user_id_uidx ON public.resolves(id
 ALTER TABLE public.resolve_progress_evidence
   DROP CONSTRAINT IF EXISTS resolve_progress_evidence_resolve_id_fkey;
 ALTER TABLE public.resolve_progress_evidence
+  DROP CONSTRAINT IF EXISTS resolve_progress_evidence_resolve_owner_fkey;
+ALTER TABLE public.resolve_progress_evidence
   ADD CONSTRAINT resolve_progress_evidence_resolve_owner_fkey
   FOREIGN KEY (resolve_id, user_id) REFERENCES public.resolves(id, user_id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS resolve_progress_evidence_resolve_created_idx
