@@ -20,7 +20,7 @@ export type NeonAuthSnapshot = {
   session: NeonAuthSession | null;
 };
 
-const authBaseUrl = (import.meta.env.VITE_NEON_AUTH_URL as string | undefined)?.replace(/\\/$/, "");
+const authBaseUrl = (import.meta.env.VITE_NEON_AUTH_URL as string | undefined)?.replace(/\/$/, "");
 
 async function request<T>(path: string, method: "GET" | "POST", body?: Record<string, unknown>): Promise<T> {
   if (!authBaseUrl) {

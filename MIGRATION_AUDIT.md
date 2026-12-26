@@ -23,4 +23,4 @@ The repository also contains a separate Expo Router application. Its `app/_layou
 
 ## Neon Auth target
 
-The configured prelaunch Neon Auth base URL is stored in the Pages environment as `VITE_NEON_AUTH_URL`. The frontend uses browser cookie sessions and does not contain a database connection string. Neon Auth is configured to require email OTP verification at signup. The Worker API and data-service migration are separate follow-on work; no UI data calls are redirected until those endpoints and ownership checks are verified.
+The frontend expects the public prelaunch Neon Auth base URL in the Pages environment as `VITE_NEON_AUTH_URL`; deployment configuration must set this value before sign-in can be tested. The frontend uses browser cookie sessions and does not contain a database connection string. Neon Auth is configured to require email OTP verification at signup. The Worker API and data-service migration are separate follow-on work; no UI data calls are redirected until those endpoints and ownership checks are verified.

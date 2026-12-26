@@ -85,7 +85,7 @@ export default function NeonAuthMenu() {
   };
 
   const initials = user?.name
-    ? user.name.split(/\\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()
+    ? user.name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()
     : user?.email?.slice(0, 2).toUpperCase() || "RP";
 
   return (
