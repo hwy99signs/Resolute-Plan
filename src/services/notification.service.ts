@@ -13,7 +13,8 @@ export type NotificationType =
   | 'welcome'
   | 'daily_habit_reminder'
   | 'daily_habit_completed'
-  | 'daily_habit_missed';
+  | 'daily_habit_missed'
+  | 'daily_motivation';
 
 export interface Notification {
   id: string;
@@ -385,7 +386,7 @@ export class NotificationService {
       if (localMinutes < timeParts[0] * 60 + timeParts[1]) continue;
       const dedupe = 'habit-reminder:' + schedule.habit_id + ':' + localDate;
       if (seen.has(dedupe)) continue;
-      const { data: completion, error: completionError } = await neon.from('habit_logs').select('id').eq('habit_id', schedule.habit_id).eq('user_id', userId).eq('completed_on', localDate).limit(1);
+      const { data: completion, error: completionError } = await neon.from('habit_completions').select('id').eq('habit_id', schedule.habit_id).eq('user_id', userId).eq('completion_date', localDate).eq('status', 'completed').limit(1);
       if (completionError) throw completionError;
       if ((completion || []).length) continue;
       const habitName = habitNames.get(schedule.habit_id) || 'your habit';
@@ -397,21 +398,23 @@ export class NotificationService {
   /** Create one daily motivational notification when the user enabled it. */
   static async processDailyMotivation(userId: string): Promise<void> {
     if (!userId) throw new Error('A signed-in user is required.');
-    const [{ data: profile, error: profileError }, { data: existing, error: existingError }] = await Promise.all([
+    const [{ data: profile, error: profileError }, { data: settings, error: settingsError }, { data: existing, error: existingError }] = await Promise.all([
       neon.from('profiles').select('full_name,notification_preferences').eq('id', userId).single(),
+      neon.from('user_settings').select('timezone').eq('user_id', userId).maybeSingle(),
       neon.from('notifications').select('id,metadata').eq('user_id', userId).eq('type', 'daily_motivation').order('created_at', { ascending: false }).limit(5),
     ]);
     if (profileError) throw profileError;
+    if (settingsError) throw settingsError;
     if (existingError) throw existingError;
     const prefs = profile?.notification_preferences || {};
     if (prefs.enabled === false || prefs.daily_motivation !== true) return;
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const timezone = settings?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const date = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const dedupe = 'daily-motivation:' + date;
     if ((existing || []).some((row: any) => row.metadata?.dedupe_key === dedupe)) return;
     const messages = ['Small, consistent steps create extraordinary progress. Choose one meaningful action and complete it today.', 'You do not need a perfect day. You need one intentional step in the direction you chose.', 'Your future is shaped by what you practice today. Keep your promise to yourself.', 'Progress compounds. Give your most important goal a little attention today.'];
     const index = Math.floor((Date.now() / 86400000) % messages.length);
-    await this.createNotification({ user_id: userId, type: 'daily_motivation' as NotificationType, title: 'A note from Ronzae', message: messages[index], metadata: { dedupe_key: dedupe } });
+    await this.createNotification({ user_id: userId, type: 'daily_motivation', title: 'A note from Ronzae', message: messages[index], metadata: { dedupe_key: dedupe } });
   }
 
   /**
