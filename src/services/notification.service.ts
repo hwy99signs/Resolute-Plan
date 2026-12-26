@@ -322,8 +322,13 @@ export class NotificationService {
     try {
     await this.processReminderNotifications(userId);
     await this.processDailyMotivation(userId);
-    const today = new Date().toISOString().slice(0, 10);
-    const horizon = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    const { data: userSettings, error: userSettingsError } = await neon.from('user_settings').select('timezone').eq('user_id', userId).maybeSingle();
+    if (userSettingsError) throw userSettingsError;
+    const timezone = userSettings?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const horizonDate = new Date(today + 'T00:00:00Z');
+    horizonDate.setUTCDate(horizonDate.getUTCDate() + 3);
+    const horizon = horizonDate.toISOString().slice(0, 10);
     const [{ data: milestones, error: milestoneError }, { data: resolves, error: resolveError }, { data: existing, error: existingError }] = await Promise.all([
       neon.from('milestones').select('id,name,resolve_id,due_date,completed').eq('user_id', userId).eq('completed', false).not('due_date', 'is', null).lte('due_date', horizon).limit(250),
       neon.from('resolves').select('id,name').eq('user_id', userId).limit(250),
