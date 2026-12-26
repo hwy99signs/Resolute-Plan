@@ -54,6 +54,7 @@ export class NotificationService {
       .single();
 
     if (error) throw error;
+    try { const { PushNotificationSenderService } = await import('./push-notification-sender.service'); await PushNotificationSenderService.sendPushForDatabaseNotification(notification); } catch (pushError) { console.warn('Push delivery skipped:', pushError); }
     return notification;
   }
 
@@ -245,7 +246,7 @@ export class NotificationService {
   static async notifyResolveCompleted(userId: string, resolveName: string, resolveId: string): Promise<void> {
     await this.createNotification({
       user_id: userId,
-      type: 'pakt_completed',
+      type: 'resolve_completed',
       title: 'Resolve Completed! 🎊',
       message: `Congratulations! You've completed "${resolveName}"`,
       metadata: { resolve_id: resolveId },
@@ -307,28 +308,110 @@ export class NotificationService {
   }
 
   /**
-   * Trigger notification processing (for manual/cron calls)
-   * This calls the database function that processes all notifications
+   * Process due reminders and milestone deadlines for this signed-in user.
+   * Dedupe keys make repeated app launches safe.
    */
-  static async processAllNotifications(): Promise<void> {
-    const { error } = await neon.rpc('process_all_notifications');
-    if (error) throw error;
+  static async processAllNotifications(userId: string): Promise<void> {
+    if (!userId) throw new Error('A signed-in user is required.');
+    await this.processReminderNotifications(userId);
+    await this.processDailyMotivation(userId);
+    const today = new Date().toISOString().slice(0, 10);
+    const horizon = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    const [{ data: milestones, error: milestoneError }, { data: resolves, error: resolveError }, { data: existing, error: existingError }] = await Promise.all([
+      neon.from('milestones').select('id,name,resolve_id,due_date,completed').eq('user_id', userId).eq('completed', false).not('due_date', 'is', null).lte('due_date', horizon).limit(250),
+      neon.from('resolves').select('id,name').eq('user_id', userId).limit(250),
+      neon.from('notifications').select('type,metadata').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
+    ]);
+    if (milestoneError) throw milestoneError;
+    if (resolveError) throw resolveError;
+    if (existingError) throw existingError;
+    const resolveNames = new Map((resolves || []).map((r: any) => [r.id, r.name]));
+    const seen = new Set((existing || []).map((row: any) => row.metadata?.dedupe_key).filter(Boolean));
+    for (const milestone of milestones || []) {
+      const due = String(milestone.due_date).slice(0, 10);
+      const daysUntil = Math.round((Date.parse(due + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000);
+      const type = daysUntil < 0 ? 'milestone_missed' : 'milestone_upcoming';
+      const dedupe = type + ':' + milestone.id + ':' + due;
+      if (seen.has(dedupe)) continue;
+      const resolveName = resolveNames.get(milestone.resolve_id) || 'your Resolve';
+      if (daysUntil < 0) {
+        await this.createNotification({ user_id: userId, type: 'milestone_missed', title: 'Milestone Missed', message: 'The deadline for "' + milestone.name + '" in "' + resolveName + '" has passed.', metadata: { milestone_id: milestone.id, resolve_id: milestone.resolve_id, dedupe_key: dedupe } });
+      } else if (daysUntil <= 3) {
+        await this.createNotification({ user_id: userId, type: 'milestone_upcoming', title: 'Milestone Deadline Approaching', message: daysUntil === 0 ? '"' + milestone.name + '" in "' + resolveName + '" is due today!' : '"' + milestone.name + '" in "' + resolveName + '" is due in ' + daysUntil + ' day' + (daysUntil === 1 ? '' : 's') + '.', metadata: { milestone_id: milestone.id, resolve_id: milestone.resolve_id, days_until: daysUntil, dedupe_key: dedupe } });
+      }
+      seen.add(dedupe);
+    }
   }
 
-  /**
-   * Trigger reminder notifications only
-   */
-  static async processReminderNotifications(): Promise<void> {
-    const { error } = await neon.rpc('send_reminder_notifications');
-    if (error) throw error;
+  /** Process the current user's reminders and scheduled habit prompts. */
+  static async processReminderNotifications(userId: string): Promise<void> {
+    if (!userId) throw new Error('A signed-in user is required.');
+    const [{ data: settings, error: settingsError }, { data: reminders, error: remindersError }, { data: schedules, error: schedulesError }, { data: habits, error: habitsError }, { data: resolves, error: resolvesError }, { data: existing, error: existingError }] = await Promise.all([
+      neon.from('user_settings').select('timezone').eq('user_id', userId).maybeSingle(),
+      neon.from('reminders').select('*').eq('user_id', userId).eq('enabled', true).limit(250),
+      neon.from('habit_schedules').select('id,habit_id,day_of_week,time,enabled').eq('enabled', true).limit(500),
+      neon.from('habits').select('id,name,active,enabled').eq('user_id', userId).eq('active', true).eq('enabled', true).limit(250),
+      neon.from('resolves').select('id,name').eq('user_id', userId).limit(250),
+      neon.from('notifications').select('type,metadata').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
+    ]);
+    for (const error of [settingsError, remindersError, schedulesError, habitsError, resolvesError, existingError]) if (error) throw error;
+    const timezone = settings?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+    const part = (key: string) => parts.find(p => p.type === key)?.value || '';
+    const localDate = part('year') + '-' + part('month') + '-' + part('day');
+    const localWeekday = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(part('weekday'));
+    const localMinutes = Number(part('hour')) * 60 + Number(part('minute'));
+    const seen = new Set((existing || []).map((row: any) => row.metadata?.dedupe_key).filter(Boolean));
+    const resolveNames = new Map((resolves || []).map((r: any) => [r.id, r.name]));
+    for (const reminder of reminders || []) {
+      const frequency = String(reminder.frequency || 'daily').toLowerCase();
+      const days = Array.isArray(reminder.days) ? reminder.days.map(Number) : [];
+      const scheduledDay = frequency === 'daily' || (frequency === 'weekly' && (days.length === 0 || days.includes(localWeekday))) || (frequency === 'custom' && days.includes(localWeekday));
+      const timeParts = String(reminder.time || '23:59').slice(0,5).split(':').map(Number);
+      const dueMinutes = timeParts[0] * 60 + timeParts[1];
+      if (!scheduledDay || localMinutes < dueMinutes) continue;
+      const dedupe = 'resolve-reminder:' + reminder.id + ':' + localDate;
+      if (seen.has(dedupe)) continue;
+      const resolveName = resolveNames.get(reminder.resolve_id) || 'your Resolve';
+      await this.createNotification({ user_id: userId, type: 'reminder', title: 'Reminder: ' + resolveName, message: 'It is time to make progress on "' + resolveName + '".', metadata: { resolve_id: reminder.resolve_id, reminder_id: reminder.id, dedupe_key: dedupe } });
+      seen.add(dedupe);
+    }
+    const habitIds = new Set((habits || []).map((h: any) => h.id));
+    const habitNames = new Map((habits || []).map((h: any) => [h.id, h.name]));
+    for (const schedule of schedules || []) {
+      if (!habitIds.has(schedule.habit_id) || Number(schedule.day_of_week) !== localWeekday) continue;
+      const timeParts = String(schedule.time || '23:59').slice(0,5).split(':').map(Number);
+      if (localMinutes < timeParts[0] * 60 + timeParts[1]) continue;
+      const dedupe = 'habit-reminder:' + schedule.habit_id + ':' + localDate;
+      if (seen.has(dedupe)) continue;
+      const { data: completion, error: completionError } = await neon.from('habit_logs').select('id').eq('habit_id', schedule.habit_id).eq('user_id', userId).eq('completed_on', localDate).limit(1);
+      if (completionError) throw completionError;
+      if ((completion || []).length) continue;
+      const habitName = habitNames.get(schedule.habit_id) || 'your habit';
+      await this.createNotification({ user_id: userId, type: 'daily_habit_reminder', title: 'Time for "' + habitName + '"', message: 'Your scheduled habit is ready when you are.', metadata: { habit_id: schedule.habit_id, schedule_id: schedule.id, scheduled_time: schedule.time, dedupe_key: dedupe } });
+      seen.add(dedupe);
+    }
   }
 
-  /**
-   * Trigger daily motivation
-   */
-  static async processDailyMotivation(): Promise<void> {
-    const { error } = await neon.rpc('send_daily_motivation');
-    if (error) throw error;
+  /** Create one daily motivational notification when the user enabled it. */
+  static async processDailyMotivation(userId: string): Promise<void> {
+    if (!userId) throw new Error('A signed-in user is required.');
+    const [{ data: profile, error: profileError }, { data: existing, error: existingError }] = await Promise.all([
+      neon.from('profiles').select('full_name,notification_preferences').eq('id', userId).single(),
+      neon.from('notifications').select('id,metadata').eq('user_id', userId).eq('type', 'daily_motivation').order('created_at', { ascending: false }).limit(5),
+    ]);
+    if (profileError) throw profileError;
+    if (existingError) throw existingError;
+    const prefs = profile?.notification_preferences || {};
+    if (prefs.enabled === false || prefs.daily_motivation !== true) return;
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const dedupe = 'daily-motivation:' + date;
+    if ((existing || []).some((row: any) => row.metadata?.dedupe_key === dedupe)) return;
+    const messages = ['Small, consistent steps create extraordinary progress. Choose one meaningful action and complete it today.', 'You do not need a perfect day. You need one intentional step in the direction you chose.', 'Your future is shaped by what you practice today. Keep your promise to yourself.', 'Progress compounds. Give your most important goal a little attention today.'];
+    const index = Math.floor((Date.now() / 86400000) % messages.length);
+    await this.createNotification({ user_id: userId, type: 'daily_motivation' as NotificationType, title: 'A note from Ronzae', message: messages[index], metadata: { dedupe_key: dedupe } });
   }
 
   /**
