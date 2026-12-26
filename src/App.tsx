@@ -15,7 +15,8 @@ const habitFrequencies=['Yearly','Monthly','Weekly','Bi-Weekly','Daily'];
 const habitMeasureTypes=['Quantity','Duration','Distance','Weight','Volume','Pages','Repetitions','Money','Percentage','Yes / No','Rating','Custom'];
 const durationToSeconds=(value:string)=>{const [h='0',m='0',s='0']=value.split(':');return Math.max(0,Number(h)*3600+Number(m)*60+Number(s));};
 const formatDuration=(seconds:number)=>[Math.floor(seconds/3600),Math.floor(seconds%3600/60),seconds%60].map(v=>String(v).padStart(2,'0')).join(':');
-const milestoneRecorded=(m:HabitMilestone)=>m.entries.reduce((sum,e)=>sum+e.value,0);
+const habitPeriodStart=(frequency:string,at=new Date())=>{const d=new Date(at);d.setHours(0,0,0,0);if(frequency==='Daily')return d;if(frequency==='Weekly'){const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return d;}if(frequency==='Bi-Weekly'){const dayOfYear=Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,1))/86400000);d.setDate(d.getDate()-(dayOfYear%14));return d;}if(frequency==='Monthly'){d.setDate(1);return d;}d.setMonth(0,1);return d;};
+const milestoneRecorded=(m:HabitMilestone)=>{const start=habitPeriodStart(m.frequency).getTime();return m.entries.filter(e=>new Date(e.recordedAt).getTime()>=start).reduce((sum,e)=>sum+e.value,0);};
 const milestoneProgress=(m:HabitMilestone)=>m.targetValue>0?Math.min(100,Math.round(milestoneRecorded(m)/m.targetValue*100)):0;
 const seedGoals:GoalItem[]=[
 {id:1,title:'Build My Business',category:'Career',due:'Dec 31, 2026',icon:'business',detail:'Grow a profitable and scalable business.',progressMode:'milestones',milestones:[]},
