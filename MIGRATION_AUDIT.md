@@ -1,26 +1,32 @@
-# Resolute Plan — Supabase to Neon migration audit
+# Resolute Plan — Neon migration audit
 
 Branch: feat/elite-performance-ui-cloudflare-neon-20261226
-Audited commit: 824a7afd898cf7b243fb000154466a76a91a6dd1
+Migration target: isolated Cloudflare Pages prelaunch + Cloudflare Worker + Neon Auth + Neon PostgreSQL/Data API.
 
-## Active web application path
+## Application code
 
-The Cloudflare Pages/Vite entry point is `src/main.tsx` → `src/App.tsx`. The new Vite UI did not previously import Supabase or call Supabase APIs. Its profile control used a hard-coded demo identity. This migration adds a Neon Managed Auth client and connects the existing profile control to Neon email/password sign-in, account creation, email OTP verification, session restoration, and sign-out.
+- Removed the legacy database SDK dependency and package lock reference.
+- Removed both legacy client initializers and all legacy provider configuration values from `app.json`.
+- Removed the old SQL migration directory and provider-specific setup scripts from this branch.
+- Authentication now uses the official `@neon/neon-js` Managed Better Auth client.
+- Profile, settings, goals, milestones, habits, achievements, analytics, notifications, journal, reminder, and activity services now use the Neon Data API client.
+- The Neon Data API client targets the Cloudflare Worker proxy; the Worker forwards authenticated PostgREST requests to the isolated Neon prelaunch branch.
+- User-owned tables have row-level security enabled with owner policies based on `auth.user_id()`.
 
-## Legacy Expo/native path still requiring migration
+## Cloud resources
 
-The repository also contains a separate Expo Router application. Its `app/_layout.tsx`, `app/auth.tsx`, `src/contexts/AuthContext.tsx`, `src/services/*`, and `src/hooks/*` still include Supabase-backed code. `app.json` also contains Supabase URL/anon-key settings. These files are not imported by the Vite entry point, but they remain an active legacy native path and must be migrated before the repository can be described as fully Supabase-free.
+- Neon project: `polished-dust-00952024`
+- Neon branch: `br-noisy-paper-bo524vhl`
+- Database: `resolute_plan`
+- Neon Auth and Neon Data API are provisioned on the prelaunch branch.
+- Cloudflare Worker: `resolute-plan-api-prelaunch`
+- Cloudflare Pages project: `resolute-plan-prelaunch`
 
-## Supabase call inventory found
+## Remaining verification
 
-- Client initialization: `src/lib/supabase.ts`, `src/lib/supabase.native.ts`
-- Authentication: `src/services/auth.service.ts`, `src/contexts/AuthContext.tsx`
-- Data access: achievements, activity_log, admin_users, profiles, resolves, milestones, analytics, habits, habit_schedules, habit_completions, journal_entries, notifications, reminders
-- Storage: avatar bucket operations in `src/services/storage.service.ts`
-- Realtime: notification subscription in `src/hooks/useNotifications.ts`
-- RPCs: analytics streak update and notification processing/sending functions
-- Environment/config: Supabase URL and anon key in `app.json`; Supabase env lookups in both client initializers
+- Run a full build and browser-level signup, email OTP, session restore, and sign-out test.
+- Verify authenticated CRUD operations through the Worker against the Neon Data API with two separate user accounts.
+- Complete avatar upload using Cloudflare/Neon object storage; this is not yet a verified end-to-end flow.
+- Complete the native Expo authentication/session persistence test separately from the Vite browser flow.
 
-## Neon Auth target
-
-The frontend expects the public prelaunch Neon Auth base URL in the Pages environment as `VITE_NEON_AUTH_URL`; deployment configuration must set this value before sign-in can be tested. The frontend uses browser cookie sessions and does not contain a database connection string. Neon Auth is configured to require email OTP verification at signup. The Worker API and data-service migration are separate follow-on work; no UI data calls are redirected until those endpoints and ownership checks are verified.
+No production application or production database has been modified by this migration.

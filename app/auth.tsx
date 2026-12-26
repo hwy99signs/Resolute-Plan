@@ -59,7 +59,7 @@ export default function AuthScreen() {
       // Provide more helpful error messages
       let errorMessage = error.message || t('auth.failedToAuthenticate');
       
-      // Handle specific Supabase errors
+      // Handle specific Neon Auth errors
       if (error.message?.includes('User already registered')) {
         errorMessage = t('auth.emailAlreadyExists') || 'This email is already registered. Please sign in instead.';
       } else if (error.message?.includes('Invalid email')) {
