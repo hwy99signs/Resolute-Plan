@@ -27,12 +27,34 @@ CREATE OR REPLACE FUNCTION public.enforce_resolve_progress()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public
-AS $$
+AS $
+DECLARE
+  v_result numeric;
+  v_evidence_progress integer;
 BEGIN
-  NEW.progress := public.calculate_resolve_progress(NEW.id);
+  IF NEW.progress_mode = 'numeric' THEN
+    IF NEW.start_value IS NULL OR NEW.target_value IS NULL OR NEW.target_value = NEW.start_value THEN
+      NEW.progress := 0;
+    ELSE
+      v_result := 100.0 * (COALESCE(NEW.current_value, NEW.start_value) - NEW.start_value) / (NEW.target_value - NEW.start_value);
+      NEW.progress := GREATEST(0, LEAST(100, ROUND(v_result)::integer));
+    END IF;
+  ELSIF NEW.progress_mode = 'manual' THEN
+    SELECT progress INTO v_evidence_progress
+    FROM public.resolve_progress_evidence
+    WHERE resolve_id = NEW.id
+    ORDER BY created_at DESC, id DESC
+    LIMIT 1;
+    NEW.progress := COALESCE(v_evidence_progress, 0);
+  ELSE
+    NEW.progress := (
+      SELECT COALESCE(ROUND(100.0 * SUM(CASE WHEN completed THEN weight ELSE 0 END) / NULLIF(SUM(weight), 0))::integer, 0)
+      FROM public.milestones WHERE resolve_id = NEW.id
+    );
+  END IF;
   RETURN NEW;
 END;
-$$;
+$;
 
 DROP TRIGGER IF EXISTS resolves_progress_is_derived ON public.resolves;
 CREATE TRIGGER resolves_progress_is_derived
@@ -120,13 +142,19 @@ ALTER TABLE public.resolves
 
 CREATE TABLE IF NOT EXISTS public.resolve_progress_evidence (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  resolve_id uuid NOT NULL REFERENCES public.resolves(id) ON DELETE CASCADE,
+  resolve_id uuid NOT NULL,
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   progress integer NOT NULL CHECK (progress >= 0 AND progress <= 100),
   evidence_note text NOT NULL CHECK (length(trim(evidence_note)) >= 5),
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS resolves_id_user_id_uidx ON public.resolves(id, user_id);
+ALTER TABLE public.resolve_progress_evidence
+  DROP CONSTRAINT IF EXISTS resolve_progress_evidence_resolve_id_fkey;
+ALTER TABLE public.resolve_progress_evidence
+  ADD CONSTRAINT resolve_progress_evidence_resolve_owner_fkey
+  FOREIGN KEY (resolve_id, user_id) REFERENCES public.resolves(id, user_id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS resolve_progress_evidence_resolve_created_idx
   ON public.resolve_progress_evidence(resolve_id, created_at DESC);
 ALTER TABLE public.resolve_progress_evidence ENABLE ROW LEVEL SECURITY;
