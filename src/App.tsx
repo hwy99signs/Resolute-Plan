@@ -1,3 +1,4 @@
+/* Resolute Plan prelaunch */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Award, Bell, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Flame, Goal, Home, Lightbulb, Menu, MessageCircle, Plus, Search, Send, Settings, ShieldCheck, Sparkles, Target, Trophy, UserRound, Wallet, HeartPulse, BriefcaseBusiness, BookOpen, Dumbbell, Users, X, Zap, BarChart3, Clock3, MoreHorizontal } from 'lucide-react';
 
