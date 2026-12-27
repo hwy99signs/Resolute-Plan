@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F4F4F6"
+      "backgroundColor": "#07110D"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -23,7 +23,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#9163F2"
+        "backgroundColor": "#07110D"
       },
       "package": "com.resolutionstracker.app",
       "versionCode": 3
@@ -40,21 +40,21 @@
           "image": "./assets/splash.png",
           "imageWidth": 512,
           "resizeMode": "contain",
-          "backgroundColor": "#F4F4F6"
+          "backgroundColor": "#07110D"
         }
       ],
       [
         "expo-notifications",
         {
           "icon": "./assets/icon.png",
-          "color": "#9163F2",
+          "color": "#19C66A",
           "mode": "production"
         }
       ]
     ],
     "notification": {
       "icon": "./assets/icon.png",
-      "color": "#9163F2",
+      "color": "#19C66A",
       "iosDisplayInForeground": true,
       "androidMode": "default",
       "androidCollapsedTitle": "#{unread_notifications} new notifications"
@@ -65,13 +65,13 @@
       "fallbackToCacheTimeout": 0
     },
     "extra": {
-      "supabaseUrl": "https://mirpnmrsjjmmiqbbawab.supabase.co",
-      "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pcnBubXJzamptbWlxYmJhd2FiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQ3MjQ5NDcsImV4cCI6MjA4MDMwMDk0N30.0INXVgxZsdjsD0DL8Ot_Q3RfYPqwBwz5O1_E6Lu4q9g",
       "expoProjectId": "3fd4af30-6d0e-4455-8a28-07f929aa6d24",
       "router": {},
       "eas": {
         "projectId": "3fd4af30-6d0e-4455-8a28-07f929aa6d24"
-      }
+      },
+      "neonAuthUrl": "https://ep-quiet-credit-boskrcg3.neonauth.c-11.us-east-2.aws.neon.tech/resolute_plan/auth",
+      "apiUrl": "https://resolute-plan-api-prelaunch.hwy99signs.workers.dev"
     }
   }
 }

@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 
 export interface PaktTemplate {
   id: string;

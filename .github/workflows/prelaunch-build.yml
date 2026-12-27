@@ -1,0 +1,18 @@
+name: Resolute Plan prelaunch build
+on:
+  push:
+    branches:
+      - feat/elite-performance-ui-cloudflare-neon-20261226
+  workflow_dispatch:
+jobs:
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build prelaunch web app
+        run: npm run build

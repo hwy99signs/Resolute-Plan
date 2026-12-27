@@ -1,5 +1,5 @@
 /**
- * Example App.tsx showing how to integrate Supabase backend
+ * Example App.tsx showing how to integrate Neon and the Resolute API backend
  * 
  * This demonstrates:
  * 1. Wrapping the app with AuthProvider

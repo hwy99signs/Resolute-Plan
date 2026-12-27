@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 import { useAuth } from '../contexts/AuthContext';
 
 export interface Habit {
@@ -53,11 +53,11 @@ export class HabitService {
    * Create a new habit with schedules
    */
   static async createHabit(data: CreateHabitData): Promise<Habit> {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     // Create habit
-    const { data: habit, error: habitError } = await supabase
+    const { data: habit, error: habitError } = await neon
       .from('habits')
       .insert({
         user_id: user.id,
@@ -83,13 +83,13 @@ export class HabitService {
         enabled: true,
       }));
 
-      const { error: scheduleError } = await supabase
+      const { error: scheduleError } = await neon
         .from('habit_schedules')
         .insert(schedules);
 
       if (scheduleError) {
         // Rollback: delete the habit if schedules fail
-        await supabase.from('habits').delete().eq('id', habit.id);
+        await neon.from('habits').delete().eq('id', habit.id);
         throw scheduleError;
       }
     }
@@ -111,10 +111,10 @@ export class HabitService {
    * Also handles weekly cycle resets
    */
   static async getHabits(): Promise<Habit[]> {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('habits')
       .select('*')
       .eq('user_id', user.id)
@@ -146,14 +146,14 @@ export class HabitService {
         newStartDate.setHours(0, 0, 0, 0);
         
         // Update habit start_date
-        await supabase
+        await neon
           .from('habits')
           .update({ start_date: newStartDate.toISOString().split('T')[0] })
           .eq('id', habit.id);
         
         // Delete old completion records (older than current week)
         const weekStart = newStartDate.toISOString().split('T')[0];
-        await supabase
+        await neon
           .from('habit_completions')
           .delete()
           .eq('habit_id', habit.id)
@@ -170,7 +170,7 @@ export class HabitService {
       if (!habit.duration_weeks || !habit.start_date) {
         // No duration limit - keep active
         if (habit.status !== 'active') {
-          await supabase
+          await neon
             .from('habits')
             .update({ status: 'active', completion_rate: null })
             .eq('id', habit.id);
@@ -189,7 +189,7 @@ export class HabitService {
         const completionRate = await this.calculateCompletionRate(habit.id, startDate, endDate);
         
         // Auto-complete the habit
-        await supabase
+        await neon
           .from('habits')
           .update({ 
             status: 'completed',
@@ -203,7 +203,7 @@ export class HabitService {
       
       // Still active
       if (habit.status !== 'active') {
-        await supabase
+        await neon
           .from('habits')
           .update({ status: 'active', completion_rate: null })
           .eq('id', habit.id);
@@ -220,11 +220,11 @@ export class HabitService {
    * Get completed habits
    */
   static async getCompletedHabits(): Promise<Habit[]> {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await neon
         .from('habits')
         .select('*')
         .eq('user_id', user.id)
@@ -255,7 +255,7 @@ export class HabitService {
    */
   static async calculateCompletionRate(habitId: string, startDate: Date, endDate: Date): Promise<number> {
     // Get all scheduled days within the duration period
-    const { data: schedules } = await supabase
+    const { data: schedules } = await neon
       .from('habit_schedules')
       .select('day_of_week')
       .eq('habit_id', habitId)
@@ -281,7 +281,7 @@ export class HabitService {
     const startDateStr = startDate.toISOString().split('T')[0];
     const endDateStr = endDate.toISOString().split('T')[0];
     
-    const { data: completions } = await supabase
+    const { data: completions } = await neon
       .from('habit_completions')
       .select('status')
       .eq('habit_id', habitId)
@@ -331,10 +331,10 @@ export class HabitService {
    * Get a single habit by ID
    */
   static async getHabit(habitId: string): Promise<Habit | null> {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('habits')
       .select('*')
       .eq('id', habitId)
@@ -353,7 +353,7 @@ export class HabitService {
    * Get schedules for a habit
    */
   static async getHabitSchedules(habitId: string): Promise<HabitSchedule[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('habit_schedules')
       .select('*')
       .eq('habit_id', habitId)
@@ -368,10 +368,10 @@ export class HabitService {
    * Update a habit
    */
   static async updateHabit(habitId: string, updates: Partial<Habit>): Promise<Habit> {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('habits')
       .update(updates)
       .eq('id', habitId)
@@ -398,10 +398,10 @@ export class HabitService {
    * Delete a habit (soft delete by setting enabled to false)
    */
   static async deleteHabit(habitId: string): Promise<void> {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
-    const { error } = await supabase
+    const { error } = await neon
       .from('habits')
       .update({ enabled: false })
       .eq('id', habitId)
@@ -414,11 +414,11 @@ export class HabitService {
    * Mark a habit as completed for a specific date (upsert to handle duplicates)
    */
   static async completeHabit(habitId: string, date: string, notes?: string): Promise<HabitCompletion> {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     // Use upsert to handle duplicate key errors
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('habit_completions')
       .upsert({
         habit_id: habitId,
@@ -452,11 +452,11 @@ export class HabitService {
    * Mark a habit as missed for a specific date
    */
   static async markHabitMissed(habitId: string, date: string): Promise<HabitCompletion> {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     // Use upsert to handle duplicate key errors
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('habit_completions')
       .upsert({
         habit_id: habitId,
@@ -489,10 +489,10 @@ export class HabitService {
    * Update habit status for a specific date (completed or missed)
    */
   static async updateHabitStatus(habitId: string, date: string, status: 'completed' | 'missed', notes?: string): Promise<HabitCompletion> {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('habit_completions')
       .upsert({
         habit_id: habitId,
@@ -516,10 +516,10 @@ export class HabitService {
    * Unmark a habit as completed for a specific date
    */
   static async uncompleteHabit(habitId: string, date: string): Promise<void> {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
-    const { error } = await supabase
+    const { error } = await neon
       .from('habit_completions')
       .delete()
       .eq('habit_id', habitId)
@@ -533,7 +533,7 @@ export class HabitService {
    * Get completions for a habit
    */
   static async getHabitCompletions(habitId: string, startDate?: string, endDate?: string): Promise<HabitCompletion[]> {
-    let query = supabase
+    let query = neon
       .from('habit_completions')
       .select('*')
       .eq('habit_id', habitId)
@@ -556,7 +556,7 @@ export class HabitService {
    * This should be called daily to mark habits as missed
    */
   static async autoMarkMissedHabits(): Promise<void> {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await neon.auth.getSession();
     if (!user) throw new Error('User not authenticated');
 
     const yesterday = new Date();
@@ -565,7 +565,7 @@ export class HabitService {
     const yesterdayDate = yesterday.toISOString().split('T')[0];
 
     // Get all active habits
-    const { data: habits, error: habitsError } = await supabase
+    const { data: habits, error: habitsError } = await neon
       .from('habits')
       .select('id')
       .eq('user_id', user.id)
@@ -578,7 +578,7 @@ export class HabitService {
     for (const habit of habits) {
       // Get schedules for yesterday's day of week
       const dayOfWeek = yesterday.getDay();
-      const { data: schedules } = await supabase
+      const { data: schedules } = await neon
         .from('habit_schedules')
         .select('*')
         .eq('habit_id', habit.id)
@@ -588,7 +588,7 @@ export class HabitService {
       if (!schedules || schedules.length === 0) continue;
 
       // Check if habit was completed yesterday
-      const { data: completions } = await supabase
+      const { data: completions } = await neon
         .from('habit_completions')
         .select('*')
         .eq('habit_id', habit.id)
@@ -596,7 +596,7 @@ export class HabitService {
 
       // If scheduled but not completed, mark as missed
       if (!completions || completions.length === 0) {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await neon.auth.getSession();
         if (user) {
           await this.markHabitMissed(habit.id, yesterdayDate);
           // Notification is sent automatically by markHabitMissed

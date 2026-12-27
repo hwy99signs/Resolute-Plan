@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 
 // Check if running in Expo Go (push notifications don't work in Expo Go)
 const isExpoGo = Constants.executionEnvironment === 'storeClient';
@@ -76,7 +76,7 @@ export class PushNotificationService {
       const token = tokenData.data;
 
       // Save token to user's profile in Supabase
-      await supabase
+      await neon
         .from('profiles')
         .update({ push_token: token })
         .eq('id', userId);

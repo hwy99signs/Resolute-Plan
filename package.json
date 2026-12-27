@@ -32,7 +32,6 @@
     "@radix-ui/react-tooltip": "^1.1.8",
     "@react-native-async-storage/async-storage": "^2.1.0",
     "@react-native-community/datetimepicker": "8.4.4",
-    "@supabase/supabase-js": "^2.86.0",
     "babel-preset-expo": "^54.0.7",
     "class-variance-authority": "^0.7.1",
     "clsx": "*",
@@ -74,7 +73,8 @@
     "sonner": "^2.0.3",
     "tailwind-merge": "*",
     "tailwindcss": "*",
-    "vaul": "^1.1.2"
+    "vaul": "^1.1.2",
+    "@neon/neon-js": "^0.10.3"
   },
   "devDependencies": {
     "@types/node": "^20.10.0",

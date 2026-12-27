@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 import type { Database } from '../types/database';
 import { NotificationService } from './notification.service';
 
@@ -10,7 +10,7 @@ export class AchievementService {
    * Get all achievements for a user
    */
   static async getUserAchievements(userId: string): Promise<Achievement[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('achievements')
       .select('*')
       .eq('user_id', userId)
@@ -27,7 +27,7 @@ export class AchievementService {
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('achievements')
       .select('*')
       .eq('user_id', userId)
@@ -42,7 +42,7 @@ export class AchievementService {
    * Award an achievement to a user
    */
   static async awardAchievement(achievement: AchievementInsert): Promise<Achievement> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('achievements')
       .insert(achievement)
       .select()
@@ -56,7 +56,7 @@ export class AchievementService {
    * Check if user has a specific achievement type
    */
   static async hasAchievement(userId: string, type: string): Promise<boolean> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('achievements')
       .select('id')
       .eq('user_id', userId)
@@ -71,7 +71,7 @@ export class AchievementService {
    * Get achievement count by type
    */
   static async getAchievementCount(userId: string): Promise<number> {
-    const { count, error } = await supabase
+    const { count, error } = await neon
       .from('achievements')
       .select('*', { count: 'exact', head: true })
       .eq('user_id', userId);

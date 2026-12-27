@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 import type { ProfileUpdate } from '../types';
 
 export interface NotificationPreferences {
@@ -21,7 +21,7 @@ export class SettingsService {
    * Toggle dark mode for user
    */
   static async toggleDarkMode(userId: string, enabled: boolean): Promise<void> {
-    const { error } = await supabase
+    const { error } = await neon
       .from('profiles')
       .update({ dark_mode: enabled })
       .eq('id', userId);
@@ -33,7 +33,7 @@ export class SettingsService {
    * Get user's dark mode preference
    */
   static async getDarkMode(userId: string): Promise<boolean> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('profiles')
       .select('dark_mode')
       .eq('id', userId)
@@ -51,7 +51,7 @@ export class SettingsService {
     preferences: Partial<NotificationPreferences>
   ): Promise<void> {
     // Get current preferences
-    const { data: profile } = await supabase
+    const { data: profile } = await neon
       .from('profiles')
       .select('notification_preferences')
       .eq('id', userId)
@@ -60,7 +60,7 @@ export class SettingsService {
     const currentPrefs = (profile?.notification_preferences as NotificationPreferences) || {};
     const updatedPrefs = { ...currentPrefs, ...preferences };
 
-    const { error } = await supabase
+    const { error } = await neon
       .from('profiles')
       .update({ notification_preferences: updatedPrefs })
       .eq('id', userId);
@@ -72,7 +72,7 @@ export class SettingsService {
    * Get notification preferences
    */
   static async getNotificationPreferences(userId: string): Promise<NotificationPreferences> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('profiles')
       .select('notification_preferences')
       .eq('id', userId)
@@ -114,7 +114,7 @@ export class SettingsService {
    * Get all user settings
    */
   static async getAllSettings(userId: string) {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('profiles')
       .select('dark_mode, notification_preferences, premium, onboarding_completed')
       .eq('id', userId)

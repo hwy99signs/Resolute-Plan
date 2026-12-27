@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 import type { Database } from '../types/database';
 
 type ActivityLog = Database['public']['Tables']['activity_log']['Row'];
@@ -9,7 +9,7 @@ export class ActivityService {
    * Log an activity
    */
   static async logActivity(activity: ActivityLogInsert): Promise<ActivityLog> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('activity_log')
       .insert(activity)
       .select()
@@ -23,7 +23,7 @@ export class ActivityService {
    * Get user's activity log
    */
   static async getUserActivity(userId: string, limit = 50): Promise<ActivityLog[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('activity_log')
       .select('*')
       .eq('user_id', userId)
@@ -38,7 +38,7 @@ export class ActivityService {
    * Get activity for a specific Resolve
    */
   static async getPaktActivity(paktId: string, limit = 50): Promise<ActivityLog[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('activity_log')
       .select('*')
       .eq('resolve_id', paktId)

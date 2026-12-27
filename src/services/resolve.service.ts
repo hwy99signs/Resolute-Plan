@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 import type { Database } from '../types/database';
 
 type Resolve = Database['public']['Tables']['resolves']['Row'];
@@ -10,7 +10,7 @@ export class ResolveService {
    * Get all Resolves for the current user
    */
   static async getUserResolves(userId: string): Promise<Resolve[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('resolves')
       .select(`
         *,
@@ -48,7 +48,7 @@ export class ResolveService {
    * Get a single Resolve by ID
    */
   static async getResolve(resolveId: string): Promise<Resolve | null> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('resolves')
       .select(`
         *,
@@ -84,7 +84,7 @@ export class ResolveService {
     userId: string,
     status: 'active' | 'completed' | 'archived'
   ): Promise<Resolve[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('resolves')
       .select(`
         *,
@@ -123,7 +123,7 @@ export class ResolveService {
    * Get Resolves by category
    */
   static async getPaktsByCategory(userId: string, category: string): Promise<Resolve[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('resolves')
       .select('*')
       .eq('user_id', userId)
@@ -138,7 +138,7 @@ export class ResolveService {
    * Create a new Resolve
    */
   static async createResolve(Resolve: ResolveInsert): Promise<Resolve> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('resolves')
       .insert(Resolve)
       .select()
@@ -152,7 +152,7 @@ export class ResolveService {
    * Update a Resolve
    */
   static async updateResolve(resolveId: string, updates: ResolveUpdate): Promise<Resolve> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('resolves')
       .update(updates)
       .eq('id', resolveId)
@@ -167,7 +167,7 @@ export class ResolveService {
    * Delete a Resolve
    */
   static async deleteResolve(resolveId: string): Promise<void> {
-    const { error } = await supabase
+    const { error } = await neon
       .from('resolves')
       .delete()
       .eq('id', resolveId);

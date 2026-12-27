@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 import type { Database } from '../types/database';
 
 type Milestone = Database['public']['Tables']['milestones']['Row'];
@@ -10,7 +10,7 @@ export class MilestoneService {
    * Get all milestones for a Resolve
    */
   static async getPaktMilestones(paktId: string): Promise<Milestone[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('milestones')
       .select('*')
       .eq('resolve_id', paktId)
@@ -24,7 +24,7 @@ export class MilestoneService {
    * Get all milestones for a user
    */
   static async getUserMilestones(userId: string): Promise<Milestone[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('milestones')
       .select('*')
       .eq('user_id', userId)
@@ -38,7 +38,7 @@ export class MilestoneService {
    * Get a single milestone
    */
   static async getMilestone(milestoneId: string): Promise<Milestone | null> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('milestones')
       .select('*')
       .eq('id', milestoneId)
@@ -55,7 +55,7 @@ export class MilestoneService {
     const sevenDaysFromNow = new Date();
     sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
 
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('milestones')
       .select('*')
       .eq('user_id', userId)
@@ -73,7 +73,7 @@ export class MilestoneService {
   static async getOverdueMilestones(userId: string): Promise<Milestone[]> {
     const now = new Date().toISOString();
 
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('milestones')
       .select('*')
       .eq('user_id', userId)
@@ -89,7 +89,7 @@ export class MilestoneService {
    * Create a new milestone
    */
   static async createMilestone(milestone: MilestoneInsert): Promise<Milestone> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('milestones')
       .insert(milestone)
       .select()
@@ -103,7 +103,7 @@ export class MilestoneService {
    * Create multiple milestones at once
    */
   static async createMilestones(milestones: MilestoneInsert[]): Promise<Milestone[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('milestones')
       .insert(milestones)
       .select();
@@ -116,7 +116,7 @@ export class MilestoneService {
    * Update a milestone
    */
   static async updateMilestone(milestoneId: string, updates: MilestoneUpdate): Promise<Milestone> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('milestones')
       .update(updates)
       .eq('id', milestoneId)
@@ -143,7 +143,7 @@ export class MilestoneService {
    * Delete a milestone
    */
   static async deleteMilestone(milestoneId: string): Promise<void> {
-    const { error } = await supabase
+    const { error } = await neon
       .from('milestones')
       .delete()
       .eq('id', milestoneId);

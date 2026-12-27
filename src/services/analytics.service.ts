@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 
 export interface DailyAnalytics {
   id: string;
@@ -46,7 +46,7 @@ export class AnalyticsService {
       const today = new Date().toISOString().split('T')[0];
 
       // First, verify profile exists (to avoid foreign key constraint violation)
-      const { data: profile, error: profileError } = await supabase
+      const { data: profile, error: profileError } = await neon
         .from('profiles')
         .select('id')
         .eq('id', userId)
@@ -59,7 +59,7 @@ export class AnalyticsService {
       }
 
       // Try to get existing
-      let { data, error } = await supabase
+      let { data, error } = await neon
         .from('analytics')
         .select('*')
         .eq('user_id', userId)
@@ -68,7 +68,7 @@ export class AnalyticsService {
 
       // If doesn't exist, create it
       if (error || !data) {
-        const { data: newData, error: createError } = await supabase
+        const { data: newData, error: createError } = await neon
           .from('analytics')
           .insert({
             user_id: userId,
@@ -106,7 +106,7 @@ export class AnalyticsService {
   static async getWeeklyActivity(userId: string): Promise<number[]> {
     try {
       // First verify profile exists
-      const { data: profile, error: profileError } = await supabase
+      const { data: profile, error: profileError } = await neon
         .from('profiles')
         .select('id')
         .eq('id', userId)
@@ -120,7 +120,7 @@ export class AnalyticsService {
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-      const { data, error } = await supabase
+      const { data, error } = await neon
         .from('analytics')
         .select('date, milestones_completed_today')
         .eq('user_id', userId)
@@ -200,7 +200,7 @@ export class AnalyticsService {
       let totalMilestones = 0;
       let completedMilestones = 0;
       try {
-        const { data: milestones } = await supabase
+        const { data: milestones } = await neon
           .from('milestones')
           .select('id, completed')
           .eq('user_id', userId);
@@ -218,7 +218,7 @@ export class AnalyticsService {
       // Get achievements count (with error handling)
       let badgesCount = 0;
       try {
-        const { count } = await supabase
+        const { count } = await neon
           .from('achievements')
           .select('*', { count: 'exact', head: true })
           .eq('user_id', userId);
@@ -265,7 +265,7 @@ export class AnalyticsService {
       return;
     }
 
-    const { error } = await supabase
+    const { error } = await neon
       .from('analytics')
       .update({
         milestones_completed_today: (today.milestones_completed_today || 0) + 1,
@@ -291,7 +291,7 @@ export class AnalyticsService {
    */
   static async updateStreak(userId: string): Promise<void> {
     // Call the database function
-    const { error } = await supabase.rpc('update_user_streak', {
+    const { error } = await neon.rpc('update_user_streak', {
       p_user_id: userId,
     });
 
@@ -305,7 +305,7 @@ export class AnalyticsService {
       yesterday.setDate(yesterday.getDate() - 1);
       const yesterdayStr = yesterday.toISOString().split('T')[0];
 
-      const { data: yesterdayData } = await supabase
+      const { data: yesterdayData } = await neon
         .from('analytics')
         .select('current_streak, streak_active')
         .eq('user_id', userId)
@@ -317,7 +317,7 @@ export class AnalyticsService {
         newStreak = (yesterdayData.current_streak || 0) + 1;
       }
 
-      await supabase
+      await neon
         .from('analytics')
         .update({
           current_streak: newStreak,
@@ -338,7 +338,7 @@ export class AnalyticsService {
       return;
     }
 
-    const { error } = await supabase
+    const { error } = await neon
       .from('analytics')
       .update({
         time_spent_minutes: (today.time_spent_minutes || 0) + minutes,
@@ -359,7 +359,7 @@ export class AnalyticsService {
    * Get all-time statistics
    */
   static async getAllTimeStats(userId: string) {
-    const { data: allAnalytics } = await supabase
+    const { data: allAnalytics } = await neon
       .from('analytics')
       .select('*')
       .eq('user_id', userId)

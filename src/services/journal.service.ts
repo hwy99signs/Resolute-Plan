@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 
 export interface JournalEntry {
   id: string;
@@ -24,7 +24,7 @@ export class JournalService {
    * Create a new journal entry
    */
   static async createEntry(entry: JournalEntryInsert): Promise<JournalEntry> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('journal_entries')
       .insert(entry)
       .select()
@@ -38,7 +38,7 @@ export class JournalService {
    * Get all journal entries for a user
    */
   static async getUserEntries(userId: string): Promise<JournalEntry[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('journal_entries')
       .select('*')
       .eq('user_id', userId)
@@ -52,7 +52,7 @@ export class JournalService {
    * Get journal entries for a specific Resolve
    */
   static async getPaktEntries(userId: string, paktId: string): Promise<JournalEntry[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('journal_entries')
       .select('*')
       .eq('user_id', userId)
@@ -67,7 +67,7 @@ export class JournalService {
    * Get a single journal entry
    */
   static async getEntry(entryId: string): Promise<JournalEntry | null> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('journal_entries')
       .select('*')
       .eq('id', entryId)
@@ -84,7 +84,7 @@ export class JournalService {
    * Update a journal entry
    */
   static async updateEntry(entryId: string, updates: Partial<JournalEntryInsert>): Promise<JournalEntry> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('journal_entries')
       .update(updates)
       .eq('id', entryId)
@@ -99,7 +99,7 @@ export class JournalService {
    * Delete a journal entry
    */
   static async deleteEntry(entryId: string): Promise<void> {
-    const { error } = await supabase
+    const { error } = await neon
       .from('journal_entries')
       .delete()
       .eq('id', entryId);
@@ -115,7 +115,7 @@ export class JournalService {
     startDate: string,
     endDate: string
   ): Promise<JournalEntry[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('journal_entries')
       .select('*')
       .eq('user_id', userId)

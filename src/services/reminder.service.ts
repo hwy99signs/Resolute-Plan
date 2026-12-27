@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 import type { Database } from '../types/database';
 
 type Reminder = Database['public']['Tables']['reminders']['Row'];
@@ -10,7 +10,7 @@ export class ReminderService {
    * Get reminder for a Resolve
    */
   static async getPaktReminder(paktId: string): Promise<Reminder | null> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('reminders')
       .select('*')
       .eq('resolve_id', paktId)
@@ -30,7 +30,7 @@ export class ReminderService {
    * Get all reminders for a user
    */
   static async getUserReminders(userId: string): Promise<Reminder[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('reminders')
       .select('*')
       .eq('user_id', userId)
@@ -44,7 +44,7 @@ export class ReminderService {
    * Create a reminder
    */
   static async createReminder(reminder: ReminderInsert): Promise<Reminder> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('reminders')
       .insert(reminder)
       .select()
@@ -58,7 +58,7 @@ export class ReminderService {
    * Update a reminder
    */
   static async updateReminder(reminderId: string, updates: ReminderUpdate): Promise<Reminder> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('reminders')
       .update(updates)
       .eq('id', reminderId)
@@ -80,7 +80,7 @@ export class ReminderService {
    * Delete a reminder
    */
   static async deleteReminder(reminderId: string): Promise<void> {
-    const { error } = await supabase
+    const { error } = await neon
       .from('reminders')
       .delete()
       .eq('id', reminderId);

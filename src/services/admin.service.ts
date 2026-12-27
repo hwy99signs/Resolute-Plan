@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 
 export interface AdminUser {
   id: string;
@@ -15,7 +15,7 @@ export class AdminService {
    */
   static async isAdmin(userId: string): Promise<boolean> {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await neon
         .from('admin_users')
         .select('id')
         .eq('user_id', userId)
@@ -38,7 +38,7 @@ export class AdminService {
    */
   static async getAdminUser(userId: string): Promise<AdminUser | null> {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await neon
         .from('admin_users')
         .select('*')
         .eq('user_id', userId)
@@ -60,7 +60,7 @@ export class AdminService {
    * Get all users (admin only)
    */
   static async getAllUsers(): Promise<any[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('profiles')
       .select('*')
       .order('created_at', { ascending: false });
@@ -73,7 +73,7 @@ export class AdminService {
    * Get all Resolves (admin only)
    */
   static async getAllPakts(): Promise<any[]> {
-    const { data, error } = await supabase
+    const { data, error } = await neon
       .from('resolves')
       .select('*, profiles(email, full_name)')
       .order('created_at', { ascending: false });
@@ -94,15 +94,15 @@ export class AdminService {
     completedMilestones: number;
   }> {
     const [users, Resolves, milestones] = await Promise.all([
-      supabase.from('profiles').select('id, created_at', { count: 'exact' }),
-      supabase.from('resolves').select('id, status', { count: 'exact' }),
-      supabase.from('milestones').select('id, completed', { count: 'exact' }),
+      neon.from('profiles').select('id, created_at', { count: 'exact' }),
+      neon.from('resolves').select('id, status', { count: 'exact' }),
+      neon.from('milestones').select('id, completed', { count: 'exact' }),
     ]);
 
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-    const { data: activeUsers } = await supabase
+    const { data: activeUsers } = await neon
       .from('profiles')
       .select('id')
       .gte('updated_at', thirtyDaysAgo.toISOString());

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Home, BarChart3, Plus, Calendar, User } from 'lucide-react-native';
@@ -13,28 +13,28 @@ export default function BottomTabBar() {
   const insets = useSafeAreaInsets();
 
   const tabs = [
-    { id: 'home', Icon: Home, route: '/dashboard' },
-    { id: 'insight', Icon: BarChart3, route: '/insights' },
-    { id: 'create', Icon: Plus, route: '/create-choice' },
-    { id: 'daily', Icon: Calendar, route: '/daily' },
-    { id: 'profile', Icon: User, route: '/profile' },
+    { id: 'home', label: 'Home', Icon: Home, route: '/dashboard' },
+    { id: 'insight', label: 'Progress', Icon: BarChart3, route: '/insights' },
+    { id: 'create', label: 'Create', Icon: Plus, route: '/create-choice' },
+    { id: 'daily', label: 'Today', Icon: Calendar, route: '/daily' },
+    { id: 'profile', label: 'Profile', Icon: User, route: '/profile' },
   ];
 
   const isActive = (route: string) => {
-    if (route === '/dashboard') {
-      return pathname === '/dashboard' || pathname === '/';
-    }
+    if (route === '/dashboard') return pathname === '/dashboard' || pathname === '/';
     return pathname === route || pathname.startsWith(route + '/');
   };
 
-  const iconSize = getIconSize(24);
-  const horizontalPadding = getSpacing(16);
-  const bottomPadding = Math.max(insets.bottom, getSpacing(8));
+  const iconSize = getIconSize(21);
+  const horizontalPadding = getSpacing(12);
+  const bottomPadding = Math.max(insets.bottom, getSpacing(6));
 
   return (
     <View style={[
-      styles.container, 
-      { 
+      styles.container,
+      {
+        backgroundColor: colors.surface,
+        borderColor: colors.border,
         paddingBottom: bottomPadding,
         paddingHorizontal: horizontalPadding,
       }
@@ -42,24 +42,34 @@ export default function BottomTabBar() {
       {tabs.map((tab) => {
         const active = isActive(tab.route);
         const IconComponent = tab.Icon;
+        const isCreate = tab.id === 'create';
 
         return (
           <TouchableOpacity
             key={tab.id}
+            accessibilityRole="button"
+            accessibilityLabel={tab.label}
+            accessibilityState={{ selected: active }}
             style={styles.tab}
             onPress={() => router.push(tab.route as any)}
-            activeOpacity={0.7}
+            activeOpacity={0.78}
           >
             <View style={[
               styles.iconContainer,
-              active && styles.iconContainerActive
+              active && !isCreate && { backgroundColor: colors.primaryLight },
+              isCreate && styles.createButton,
             ]}>
-              <IconComponent 
-                size={iconSize} 
-                color="#FFFFFF"
-                strokeWidth={active ? 2.5 : 2}
+              <IconComponent
+                size={iconSize}
+                color={isCreate ? '#06130C' : active ? colors.primary : colors.textSecondary}
+                strokeWidth={active || isCreate ? 2.6 : 2}
               />
             </View>
+            <Text style={[
+              styles.label,
+              { color: active ? colors.primary : colors.textSecondary },
+              active && styles.activeLabel,
+            ]}>{tab.label}</Text>
           </TouchableOpacity>
         );
       })}
@@ -70,31 +80,47 @@ export default function BottomTabBar() {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    backgroundColor: '#2A2A2A', // Dark grey background
-    borderRadius: 20,
+    borderWidth: 1,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    marginHorizontal: 16,
+    paddingTop: 8,
+    paddingVertical: 7,
+    marginHorizontal: 14,
     marginBottom: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.24,
+    shadowRadius: 14,
     elevation: 8,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
+    minHeight: 52,
+    paddingVertical: 2,
+    gap: 3,
   },
   iconContainer: {
-    padding: 8,
+    width: 34,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 11,
+  },
+  createButton: {
+    backgroundColor: '#19C66A',
+    width: 38,
+    height: 34,
     borderRadius: 12,
   },
-  iconContainerActive: {
-    backgroundColor: '#3A3A3A', // Lighter grey background for active tab
+  label: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '500',
+  },
+  activeLabel: {
+    fontWeight: '700',
   },
 });

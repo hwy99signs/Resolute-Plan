@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { HabitService, Habit, HabitSchedule } from './habit.service';
 import { NotificationService } from './notification.service';
-import { supabase } from '../lib/supabase';
+import { neon } from '../lib/neon-data';
 import { Platform } from 'react-native';
 
 // Configure notification handler
@@ -31,7 +31,7 @@ export class HabitNotificationService {
       if (schedules.length === 0) return;
 
       // Get user
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await neon.auth.getSession();
       if (!user) return;
 
       // Check if user has daily habit reminders enabled

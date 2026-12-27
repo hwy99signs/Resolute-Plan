@@ -1,183 +1,21 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import type { User, Session } from '@supabase/supabase-js';
-import { AuthService, ProfileService } from '../services';
-import { NotificationService } from '../services/notification.service';
-import { PushNotificationService } from '../services/push-notification.service';
-import type { Profile, ProfileUpdate } from '../types';
-
-interface AuthContextType {
-  user: User | null;
-  profile: Profile | null;
-  session: Session | null;
-  loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, fullName?: string) => Promise<void>;
-  signOut: () => Promise<void>;
-  updateProfile: (updates: ProfileUpdate) => Promise<void>;
-  refreshProfile: () => Promise<void>;
+import React,{createContext,useContext,useEffect,useState}from'react';
+import type{AuthUser,AuthSession}from'../services/auth.service';
+import{AuthService,ProfileService,NotificationService}from'../services';
+import{PushNotificationService}from'../services/push-notification.service';
+import type{Profile,ProfileUpdate}from'../types';
+interface Ctx{user:AuthUser|null;profile:Profile|null;session:AuthSession;loading:boolean;signIn:(email:string,password:string)=>Promise<void>;signUp:(email:string,password:string,name?:string)=>Promise<void>;verifyEmail:(email:string,otp:string,password:string)=>Promise<void>;signOut:()=>Promise<void>;updateProfile:(updates:ProfileUpdate)=>Promise<void>;refreshProfile:()=>Promise<void>}
+const C=createContext<Ctx|undefined>(undefined);
+export function AuthProvider({children}:{children:React.ReactNode}){
+ const[user,setUser]=useState<AuthUser|null>(null),[profile,setProfile]=useState<Profile|null>(null),[session,setSession]=useState<AuthSession>(null),[loading,setLoading]=useState(true);
+ const load=async(id:string)=>{try{setProfile(await ProfileService.getProfile(id));}catch(e){console.error('Profile load failed',e);}};
+ const establish=async(u:AuthUser|null,s:AuthSession)=>{setUser(u);setSession(s);if(u){await ProfileService.ensureProfile(u);await load(u.id);void NotificationService.processAllNotifications(u.id).catch(e=>console.warn('Notification processing failed',e));await PushNotificationService.registerForPushNotifications(u.id);}else setProfile(null);};
+ useEffect(()=>{let alive=true;const init=async()=>{try{const s=await AuthService.getSession();if(alive){setUser(s?.user||null);setSession(s);if(s?.user){await ProfileService.ensureProfile(s.user);await load(s.user.id);}}}catch(e){console.error('Neon Auth session restore failed',e);}finally{if(alive)setLoading(false);}};void init();const{data:{subscription}}=AuthService.onAuthStateChange(async(_event,s)=>{if(alive)await establish(s?.user||null,s);});return()=>{alive=false;subscription.unsubscribe();};},[]);
+ const signIn=async(email:string,password:string)=>{setLoading(true);try{const r=await AuthService.signIn({email,password});await establish(r.user,r.session);}finally{setLoading(false);}};
+ const signUp=async(email:string,password:string,name?:string)=>{setLoading(true);try{await AuthService.signUp({email,password,fullName:name});}finally{setLoading(false);}};
+ const verifyEmail=async(email:string,otp:string,password:string)=>{setLoading(true);try{const r=await AuthService.verifyEmail(email,otp,password);await establish(r.user,r.session);}finally{setLoading(false);}};
+ const signOut=async()=>{setLoading(true);try{await AuthService.signOut();await establish(null,null);}finally{setLoading(false);}};
+ const updateProfile=async(updates:ProfileUpdate)=>{if(!user)throw new Error('No authenticated user');setProfile(await ProfileService.updateProfile(user.id,updates));};
+ const refreshProfile=async()=>{if(user)await load(user.id);};
+ return <C.Provider value={{user,profile,session,loading,signIn,signUp,verifyEmail,signOut,updateProfile,refreshProfile}}>{children}</C.Provider>;
 }
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  // Load user profile
-  const loadProfile = async (userId: string) => {
-    try {
-      const userProfile = await ProfileService.getProfile(userId);
-      setProfile(userProfile);
-    } catch (error: any) {
-      // If profile doesn't exist yet (new user), that's okay - it will be created by trigger
-      if (error?.code === 'PGRST116' || error?.message?.includes('0 rows')) {
-        console.log('Profile not found yet, will be created by database trigger');
-        // Don't set error - profile will be created automatically
-        return;
-      }
-      console.error('Error loading profile:', error);
-    }
-  };
-
-  // Initialize auth state
-  useEffect(() => {
-    const initAuth = async () => {
-      try {
-        const currentSession = await AuthService.getSession();
-        setSession(currentSession);
-        
-        if (currentSession?.user) {
-          setUser(currentSession.user);
-          await loadProfile(currentSession.user.id);
-        }
-      } catch (error) {
-        console.error('Error initializing auth:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    initAuth();
-
-    // Subscribe to auth changes
-    const { data: { subscription } } = AuthService.onAuthStateChange(
-      async (event, newSession) => {
-        console.log('Auth state changed:', event);
-        setSession(newSession);
-        
-        if (newSession?.user) {
-          setUser(newSession.user);
-          await loadProfile(newSession.user.id);
-          // Register for push notifications
-          await PushNotificationService.registerForPushNotifications(newSession.user.id);
-        } else {
-          setUser(null);
-          setProfile(null);
-        }
-      }
-    );
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, []);
-
-  const signIn = async (email: string, password: string) => {
-    setLoading(true);
-    try {
-      const { user: signedInUser, session: newSession } = await AuthService.signIn({
-        email,
-        password,
-      });
-      setUser(signedInUser);
-      setSession(newSession);
-      if (signedInUser) {
-        await loadProfile(signedInUser.id);
-        // Register for push notifications
-        await PushNotificationService.registerForPushNotifications(signedInUser.id);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const signUp = async (email: string, password: string, fullName?: string) => {
-    setLoading(true);
-    try {
-      const signUpData = await AuthService.signUp({ email, password, fullName });
-      const newUser = signUpData?.user;
-      const newSession = signUpData?.session;
-      
-      // If user and session are returned, auto-log them in (email verification disabled)
-      if (newUser && newSession) {
-        setUser(newUser);
-        setSession(newSession);
-        // Load profile (will be created by trigger, but might need a moment)
-        await loadProfile(newUser.id);
-        // Register for push notifications
-        await PushNotificationService.registerForPushNotifications(newUser.id);
-      }
-      
-      // Create welcome notification for new user
-      if (newUser) {
-        try {
-          await NotificationService.notifyWelcome(newUser.id, fullName);
-        } catch (notifError) {
-          console.error('Error creating welcome notification:', notifError);
-          // Don't fail signup if notification fails
-        }
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const signOut = async () => {
-    setLoading(true);
-    try {
-      await AuthService.signOut();
-      setUser(null);
-      setProfile(null);
-      setSession(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const updateProfile = async (updates: ProfileUpdate) => {
-    if (!user) throw new Error('No user logged in');
-    
-    const updatedProfile = await ProfileService.updateProfile(user.id, updates);
-    setProfile(updatedProfile);
-  };
-
-  const refreshProfile = async () => {
-    if (!user) return;
-    await loadProfile(user.id);
-  };
-
-  const value: AuthContextType = {
-    user,
-    profile,
-    session,
-    loading,
-    signIn,
-    signUp,
-    signOut,
-    updateProfile,
-    refreshProfile,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-}
-
+export function useAuth(){const c=useContext(C);if(!c)throw new Error('useAuth must be used within an AuthProvider');return c;}
